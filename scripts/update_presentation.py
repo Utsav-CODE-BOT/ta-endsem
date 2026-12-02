@@ -1,0 +1,566 @@
+"""
+Idempotently updates Presentables/VoiceMiner_Presentation.pptx to fix visual/clipping bugs,
+synchronize metrics/titles/authors/datasets/references with the IEEE 7-page report,
+embed live UI screenshots and reproducible experimental charts, and add viva speaker notes.
+"""
+
+import json
+import os
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.dml.color import RGBColor
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.enum.shapes import MSO_SHAPE
+
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+PPTX_PATH = os.path.join(ROOT, "Presentables", "VoiceMiner_Presentation.pptx")
+FIG_PREVIEW = os.path.join(ROOT, "Presentables", "figures", "preview")
+EXP_DIR = os.path.join(ROOT, "experiments")
+
+MAROON = RGBColor(0xB8, 0x11, 0x4F)
+DARK_TEXT = RGBColor(0x1E, 0x1E, 0x1E)
+MUTED_TEXT = RGBColor(0x5D, 0x5D, 0x5D)
+WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+LINE_GRAY = RGBColor(0xD6, 0xD6, 0xD6)
+HDR_FILL = RGBColor(0xF2, 0xF2, 0xF2)
+ROW_ALT = RGBColor(0xF9, 0xF9, 0xF9)
+ROW_WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+FONT_NAME = "Georgia"
+
+
+def _set_text(shape, text: str, pt: float = None, bold: bool = None, color: RGBColor = None, align=None):
+    tf = shape.text_frame
+    tf.word_wrap = True
+    tf.clear()
+    p = tf.paragraphs[0]
+    if align is not None:
+        p.alignment = align
+    r = p.add_run()
+    r.text = text
+    r.font.name = FONT_NAME
+    if pt is not None:
+        r.font.size = Pt(pt)
+    if bold is not None:
+        r.font.bold = bold
+    if color is not None:
+        r.font.color.rgb = color
+
+
+def _add_textbox(slide, left, top, width, height, text, pt=15.0, bold=False, color=DARK_TEXT, align=PP_ALIGN.LEFT):
+    tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.margin_left = Inches(0.05)
+    tf.margin_right = Inches(0.05)
+    tf.margin_top = Inches(0.03)
+    tf.margin_bottom = Inches(0.03)
+    p = tf.paragraphs[0]
+    p.alignment = align
+    r = p.add_run()
+    r.text = text
+    r.font.name = FONT_NAME
+    r.font.size = Pt(pt)
+    r.font.bold = bold
+    r.font.color.rgb = color
+    return tb
+
+
+def _add_rect(slide, left, top, width, height, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY):
+    sh = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(width), Inches(height))
+    sh.fill.solid()
+    sh.fill.fore_color.rgb = fill_rgb
+    sh.line.color.rgb = line_rgb
+    sh.line.width = Pt(1.0)
+    return sh
+
+
+def _add_line(slide, x1, y1, x2, y2, color=LINE_GRAY, width_pt=1.0):
+    conn = slide.shapes.add_connector(1, Inches(x1), Inches(y1), Inches(x2), Inches(y2))
+    conn.line.color.rgb = color
+    conn.line.width = Pt(width_pt)
+    return conn
+
+
+def _clear_body_shapes(slide):
+    """Remove all shapes except Title placeholder (idx 0) and footer slide-number box."""
+    to_remove = []
+    for sh in slide.shapes:
+        if sh.is_placeholder and sh.placeholder_format.idx == 0:
+            continue
+        if sh.left.inches < 1.2 and sh.top.inches > 6.9:
+            continue
+        to_remove.append(sh._element)
+    for el in to_remove:
+        el.getparent().remove(el)
+
+
+def _setup_content_chrome(slide, title_text: str, subtitle_text: str, page_num: int):
+    for sh in slide.shapes:
+        if sh.is_placeholder and sh.placeholder_format.idx == 0:
+            sh.text = title_text
+        elif sh.is_placeholder and sh.placeholder_format.idx != 0:
+            sh._element.getparent().remove(sh._element)
+
+    num_box = None
+    for sh in slide.shapes:
+        if sh.has_text_frame and sh.left.inches < 1.2 and sh.top.inches > 6.9:
+            num_box = sh
+            break
+    if num_box is None:
+        _add_textbox(slide, 0.70, 7.06, 0.48, 0.25, str(page_num), pt=11.5, color=WHITE)
+    else:
+        _set_text(num_box, str(page_num), pt=11.5, bold=False, color=WHITE)
+
+    _add_textbox(slide, 0.80, 1.36, 11.80, 0.42, subtitle_text, pt=20.0, bold=True, color=DARK_TEXT)
+    _add_line(slide, 0.80, 1.84, 12.60, 1.84, color=LINE_GRAY, width_pt=0.9)
+
+
+def _draw_styled_table(slide, x, top, col_widths, headers, rows, header_h=0.50, row_h=0.64, hdr_pt=14.5, cell_pt=13.8):
+    total_w = sum(col_widths)
+    _add_rect(slide, x, top, total_w, header_h, fill_rgb=HDR_FILL, line_rgb=LINE_GRAY)
+    cx = x
+    for w in col_widths[:-1]:
+        cx += w
+        _add_line(slide, cx, top, cx, top + header_h, color=LINE_GRAY, width_pt=0.8)
+
+    cx = x
+    for h_txt, w in zip(headers, col_widths):
+        tb = _add_textbox(slide, cx + 0.08, top + 0.06, w - 0.16, header_h - 0.10, h_txt, pt=hdr_pt, bold=True, color=DARK_TEXT)
+        tb.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        cx += w
+
+    cur_y = top + header_h
+    for r_idx, row in enumerate(rows):
+        fill = ROW_WHITE if (r_idx % 2 == 0) else ROW_ALT
+        _add_rect(slide, x, cur_y, total_w, row_h, fill_rgb=fill, line_rgb=LINE_GRAY)
+        cx = x
+        for w in col_widths[:-1]:
+            cx += w
+            _add_line(slide, cx, cur_y, cx, cur_y + row_h, color=LINE_GRAY, width_pt=0.8)
+        cx = x
+        for val, w in zip(row, col_widths):
+            tb = _add_textbox(slide, cx + 0.08, cur_y + 0.05, w - 0.16, row_h - 0.10, val, pt=cell_pt, bold=False, color=DARK_TEXT)
+            tb.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+            cx += w
+        cur_y += row_h
+    return cur_y
+
+
+def _move_slide(prs: Presentation, old_idx: int, new_idx: int):
+    sldIdLst = prs.slides._sldIdLst
+    slides = list(sldIdLst)
+    el = slides[old_idx]
+    sldIdLst.remove(el)
+    sldIdLst.insert(new_idx, el)
+
+
+def _find_slide_by_title(prs: Presentation, prefix: str):
+    for s in prs.slides:
+        for sh in s.shapes:
+            if sh.is_placeholder and sh.placeholder_format.idx == 0:
+                if sh.text.strip().lower().startswith(prefix.lower()):
+                    return s
+    return None
+
+
+def _set_notes(slide, note_text: str):
+    notes_slide = slide.notes_slide
+    notes_slide.notes_text_frame.text = note_text
+
+
+def main():
+    cb = json.load(open(os.path.join(EXP_DIR, "clustering_benchmark.json"), encoding="utf-8"))
+    se = json.load(open(os.path.join(EXP_DIR, "sentiment_evaluation.json"), encoding="utf-8"))
+    ea = json.load(open(os.path.join(EXP_DIR, "ablation", "empirical_ablation_results.json"), encoding="utf-8"))
+
+    prs = Presentation(PPTX_PATH)
+
+    # 1. Slide 1: Aligned Title + Full Formal Names & Roll Order
+    s1 = prs.slides[0]
+    for idx, sh in enumerate(s1.shapes):
+        if idx == 1:
+            sh.left = Inches(0.85)
+            sh.top = Inches(5.22)
+            sh.width = Inches(4.55)
+            sh.height = Inches(1.46)
+        elif idx == 2:
+            sh.left = Inches(6.05)
+        elif idx == 3:
+            sh.left = Inches(5.78)
+            sh.top = Inches(5.30)
+            sh.height = Inches(1.70)
+        elif idx == 5:
+            _set_text(
+                sh,
+                "Customer Voice Intelligence and Evidence-Grounded Emerging Root-Cause Discovery",
+                pt=22.0,
+                bold=False,
+                color=WHITE,
+                align=PP_ALIGN.CENTER,
+            )
+            sh.left = Inches(0.65)
+            sh.width = Inches(12.03)
+        elif idx == 7:
+            sh.left = Inches(6.05)
+        elif idx == 8:
+            sh.left = Inches(6.05)
+            sh.width = Inches(4.10)
+            _set_text(sh, "Tholeti Rishhav Sayyi", pt=15.0, color=WHITE)
+        elif idx == 9:
+            sh.left = Inches(10.25)
+            sh.width = Inches(2.55)
+            _set_text(sh, "BL.AI.U4AID24070", pt=15.0, color=WHITE)
+        elif idx == 10:
+            sh.left = Inches(6.05)
+            sh.width = Inches(4.10)
+            _set_text(sh, "Utsav D.", pt=15.0, color=WHITE)
+        elif idx == 11:
+            sh.left = Inches(10.25)
+            sh.width = Inches(2.55)
+            _set_text(sh, "BL.AI.U4AID24071", pt=15.0, color=WHITE)
+        elif idx == 12:
+            sh.left = Inches(6.05)
+            sh.width = Inches(4.10)
+            _set_text(sh, "Busireddy Lakshmi Narasimha Reddy", pt=15.0, color=WHITE)
+        elif idx == 13:
+            sh.left = Inches(10.25)
+            sh.width = Inches(2.55)
+            _set_text(sh, "BL.AI.U4AID24086", pt=15.0, color=WHITE)
+
+    # 2. Slide 2: Eliminate orphan line
+    s2 = _find_slide_by_title(prs, "Introduction")
+    sh12 = s2.shapes[12]
+    sh12.left = Inches(0.85)
+    sh12.width = Inches(11.80)
+    _set_text(
+        sh12,
+        "VoiceMiner unites semantic discovery, temporal prioritization, and traceable evidence.",
+        pt=18.5,
+        bold=True,
+        color=DARK_TEXT,
+    )
+
+    # 3. Slide 3: Clear separation between label and text
+    s3 = _find_slide_by_title(prs, "Problem Statement")
+    s3.shapes[6].width = Inches(1.75)
+    s3.shapes[7].left = Inches(2.85)
+    s3.shapes[7].width = Inches(9.45)
+    s3.shapes[8].width = Inches(1.75)
+    s3.shapes[9].left = Inches(2.85)
+    s3.shapes[9].width = Inches(9.45)
+
+    # 4. Slide 7: Accurate Branched Architecture Flow (Zero title/subtitle overlap)
+    s7 = _find_slide_by_title(prs, "Proposed Methodology")
+    _clear_body_shapes(s7)
+    _setup_content_chrome(s7, "Proposed Methodology", "System architecture and implemented data flow", 7)
+
+    r1_y, r1_h, r1_w = 2.00, 0.96, 2.55
+    r1_xs = [0.80, 3.85, 6.90, 9.95]
+    r1_items = [
+        ("1. Sources", "Airline / SaaS / uploads"),
+        ("2. Preprocess", "Clean, dates, IDs"),
+        ("3. Semantic NLP", "SBERT (384-D embeddings)"),
+        ("4. Issue Discovery", "SVD(10-D), K-Means, c-TF-IDF"),
+    ]
+    for x, (t, sub) in zip(r1_xs, r1_items):
+        _add_rect(s7, x, r1_y, r1_w, r1_h, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
+        _add_textbox(s7, x + 0.06, r1_y + 0.12, r1_w - 0.12, 0.30, t, pt=14.5, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+        _add_textbox(s7, x + 0.06, r1_y + 0.48, r1_w - 0.12, 0.40, sub, pt=11.8, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+    for x in r1_xs[:-1]:
+        _add_textbox(s7, x + r1_w + 0.04, r1_y + 0.25, 0.42, 0.40, "→", pt=21.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+
+    bus1_y = 3.20
+    for cx in [5.125, 8.175, 11.225]:
+        _add_line(s7, cx, r1_y + r1_h, cx, bus1_y, color=MUTED_TEXT, width_pt=1.1)
+    _add_line(s7, 2.075, bus1_y, 11.225, bus1_y, color=MUTED_TEXT, width_pt=1.1)
+    for cx in [2.075, 5.125, 8.175, 11.225]:
+        _add_line(s7, cx, bus1_y, cx, 3.55, color=MUTED_TEXT, width_pt=1.1)
+        _add_textbox(s7, cx - 0.20, 3.28, 0.40, 0.28, "↓", pt=16.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+
+    r2_y, r2_h, r2_w = 3.58, 1.00, 2.55
+    r2_items = [
+        ("5a. Sentiment/Aspects", "RoBERTa + aspects"),
+        ("5b. Temporal Trends", "Z-score, EWMA, CUSUM, Bayes"),
+        ("6. Priority Ranking", "Weighted EmergingScore"),
+        ("7. Factor Mining", "Fisher, Lift, NPMI, BH-FDR"),
+    ]
+    for x, (t, sub) in zip(r1_xs, r2_items):
+        _add_rect(s7, x, r2_y, r2_w, r2_h, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
+        _add_textbox(s7, x + 0.06, r2_y + 0.12, r2_w - 0.12, 0.30, t, pt=13.5, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+        _add_textbox(s7, x + 0.06, r2_y + 0.50, r2_w - 0.12, 0.42, sub, pt=11.8, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+    for x in r1_xs[:2]:
+        _add_textbox(s7, x + r2_w + 0.04, r2_y + 0.28, 0.42, 0.40, "→", pt=21.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+
+    bus2_y = 4.82
+    _add_line(s7, 8.175, r2_y + r2_h, 8.175, bus2_y, color=MUTED_TEXT, width_pt=1.1)
+    _add_line(s7, 11.225, r2_y + r2_h, 11.225, bus2_y, color=MUTED_TEXT, width_pt=1.1)
+    _add_line(s7, 3.60, bus2_y, 11.225, bus2_y, color=MUTED_TEXT, width_pt=1.1)
+    for cx in [3.60, 9.70]:
+        _add_line(s7, cx, bus2_y, cx, 5.15, color=MUTED_TEXT, width_pt=1.1)
+        _add_textbox(s7, cx - 0.20, 4.90, 0.40, 0.28, "↓", pt=16.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+
+    _add_rect(s7, 0.80, 5.18, 5.60, 0.88, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
+    _add_textbox(s7, 0.90, 5.28, 5.40, 0.30, "8. Evidence Audit", pt=15.0, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+    _add_textbox(s7, 0.90, 5.60, 5.40, 0.36, "Factor-conditioned stance (Support / Contradict / Uncertain)", pt=12.4, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+
+    _add_textbox(s7, 6.45, 5.38, 0.42, 0.40, "→", pt=21.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+
+    _add_rect(s7, 6.90, 5.18, 5.60, 0.88, fill_rgb=HDR_FILL, line_rgb=LINE_GRAY)
+    _add_textbox(s7, 7.00, 5.28, 5.40, 0.30, "9. Backend & Research UI", pt=15.0, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+    _add_textbox(s7, 7.00, 5.60, 5.40, 0.36, "FastAPI + atomic AnalysisSnapshot + SQLite + React dashboard", pt=12.4, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+
+    _add_textbox(
+        s7, 0.80, 6.26, 11.70, 0.36,
+        "Clusters, aspects & temporal change-points jointly feed Ranking (6) and Candidate Factor Mining (7).",
+        pt=13.5, color=MUTED_TEXT,
+    )
+
+    # 5. Slide 9: Spacing between label and description
+    s9 = _find_slide_by_title(prs, "EmergingScore")
+    s9.shapes[41].left = Inches(0.85)
+    s9.shapes[41].width = Inches(2.25)
+    s9.shapes[42].left = Inches(3.22)
+    s9.shapes[42].width = Inches(9.25)
+
+    # 6. Slide 10: All 4 dataset splits
+    s10 = _find_slide_by_title(prs, "Data Description")
+    _clear_body_shapes(s10)
+    _setup_content_chrome(s10, "Data Description", "Datasets and evaluation splits", 10)
+    end_y = _draw_styled_table(
+        s10,
+        x=0.82,
+        top=2.00,
+        col_widths=[3.65, 2.85, 5.14],
+        headers=["Dataset", "Records used", "Purpose"],
+        rows=[
+            ["Airline application sample", "1,000 raw (999 valid)", "Interactive dashboard & live demo"],
+            ["Airline evaluated slice", "500 inspected; 498 valid", "Clustering and empirical A0–A6 ablations"],
+            ["Airline sentiment labels", "120 labeled comments", "RoBERTa sentiment evaluation"],
+            ["Synthetic SaaS / e-commerce", "500 generated entries", "Cross-domain application demonstration"],
+        ],
+        header_h=0.50,
+        row_h=0.72,
+        hdr_pt=15.5,
+        cell_pt=14.8,
+    )
+    _add_textbox(s10, 0.85, end_y + 0.25, 1.95, 0.40, "Typical fields", pt=16.5, bold=True, color=DARK_TEXT)
+    _add_textbox(
+        s10, 2.95, end_y + 0.23, 9.50, 0.62,
+        "Feedback text • record ID • timestamp (when available) • source • sentiment label / rating • domain metadata",
+        pt=15.5, color=DARK_TEXT,
+    )
+    _add_textbox(
+        s10, 0.85, 6.48, 11.60, 0.30,
+        "Benchmark sampling: deterministic first 500 rows; 2 records filtered during preprocessing.",
+        pt=13.5, color=MUTED_TEXT,
+    )
+
+    # 7. Slide 11: Add software QA detail
+    s11 = _find_slide_by_title(prs, "Implementation Details")
+    for sh in s11.shapes:
+        if sh.has_text_frame and "Demo flow:" in sh.text_frame.text:
+            _set_text(
+                sh,
+                "Demo flow: choose dataset → run analysis → inspect rankings → audit factors & evidence   |   QA: snapshot isolation, rollback safety, 52 verified pytest tests.",
+                pt=13.2,
+                color=MUTED_TEXT,
+            )
+            sh.top = Inches(6.46)
+            sh.height = Inches(0.42)
+            break
+
+    # 8. Slide 12: Live Web Application Interface
+    ui_slide = _find_slide_by_title(prs, "Application Interface")
+    if ui_slide is None:
+        ui_slide = prs.slides.add_slide(prs.slide_layouts[1])
+        added_new_ui = True
+    else:
+        _clear_body_shapes(ui_slide)
+        added_new_ui = False
+
+    _setup_content_chrome(
+        ui_slide,
+        "Application Interface",
+        "Interactive dashboard & evidence investigation (Airline demo, N = 999)",
+        12,
+    )
+    img_w = 5.75
+    img_h = img_w / (1360.0 / 840.0)
+    y_img = 2.02
+    _add_rect(ui_slide, 0.78, y_img, img_w + 0.04, img_h + 0.04, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    ui_slide.shapes.add_picture(os.path.join(FIG_PREVIEW, "ui_overview.png"), Inches(0.80), Inches(y_img + 0.02), width=Inches(img_w), height=Inches(img_h))
+
+    _add_rect(ui_slide, 6.76, y_img, img_w + 0.04, img_h + 0.04, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    ui_slide.shapes.add_picture(os.path.join(FIG_PREVIEW, "ui_rootcause.png"), Inches(6.78), Inches(y_img + 0.02), width=Inches(img_w), height=Inches(img_h))
+
+    _add_textbox(
+        ui_slide, 0.80, y_img + img_h + 0.14, 5.75, 0.65,
+        "Overview Console: Sentiment distribution, top extracted aspects, 7-emotion spectrum, and entity breakdown.",
+        pt=13.5, bold=False, color=DARK_TEXT,
+    )
+    _add_textbox(
+        ui_slide, 6.78, y_img + img_h + 0.14, 5.75, 0.65,
+        "Root-Cause Investigation: Lift, PMI, BH-FDR candidate cards, NetworkX topology graph, and non-causal guardrail.",
+        pt=13.5, bold=False, color=DARK_TEXT,
+    )
+    _add_textbox(
+        ui_slide, 0.80, 6.50, 11.75, 0.30,
+        "Supports Airline Twitter feedback and Synthetic SaaS cross-domain switching with real-time single-text triage.",
+        pt=13.2, color=MUTED_TEXT,
+    )
+
+    # 9. Slide 13: Results and Analysis — Single-line Sentiment Model title!
+    s_res = _find_slide_by_title(prs, "Results and Analysis")
+    _clear_body_shapes(s_res)
+    _setup_content_chrome(
+        s_res,
+        "Results and Analysis",
+        "Clustering benchmark (N = 498, K = 6) and RoBERTa sentiment (N = 120)",
+        13,
+    )
+    b = cb["baselines"]
+    b1 = b["baseline_1_tfidf_kmeans"]
+    b2 = b["baseline_2_sbert_kmeans"]
+    bp = b["proposed_sbert_reduced_kmeans"]
+
+    _draw_styled_table(
+        s_res,
+        x=0.80,
+        top=1.98,
+        col_widths=[3.70, 1.90, 2.15, 1.85, 2.20],
+        headers=["Representation", "Silhouette ↑", "Davies–Bouldin ↓", "Calinski–H ↑", "Topic diversity ↑"],
+        rows=[
+            ["TF-IDF + K-Means", f"{b1['silhouette_score']:.4f}", f"{b1['davies_bouldin_index']:.4f}", f"{b1['calinski_harabasz_index']:.2f}", f"{b1['topic_diversity']:.4f}"],
+            ["SBERT + K-Means", f"{b2['silhouette_score']:.4f}", f"{b2['davies_bouldin_index']:.4f}", f"{b2['calinski_harabasz_index']:.2f}", f"{b2['topic_diversity']:.4f}"],
+            ["SBERT + SVD-10 + K-Means", f"{bp['silhouette_score']:.4f}", f"{bp['davies_bouldin_index']:.4f}", f"{bp['calinski_harabasz_index']:.2f}", f"{bp['topic_diversity']:.4f}"],
+        ],
+        header_h=0.46,
+        row_h=0.48,
+        hdr_pt=14.2,
+        cell_pt=14.0,
+    )
+
+    _add_textbox(s_res, 0.80, 4.02, 5.20, 0.38, "Sentiment Model (120 Labeled Airline Texts)", pt=15.0, bold=True, color=DARK_TEXT)
+    _add_rect(s_res, 0.80, 4.46, 5.15, 0.90, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
+    _add_textbox(
+        s_res, 0.95, 4.56, 4.85, 0.70,
+        f"Accuracy: {se['accuracy']*100:.2f}%   |   Macro-F1: {se['macro_f1']:.4f}\n"
+        f"Negative recall: {se['class_metrics']['negative']['recall']*100:.2f}%   |   Errors: {se['inference_error_count']}/120",
+        pt=13.8, bold=False, color=DARK_TEXT,
+    )
+    _add_textbox(
+        s_res, 0.80, 5.50, 5.15, 1.15,
+        "• SBERT+SVD-10 cuts clustering dims by 97.4% (384→10) while scoring higher Silhouette in the shared 384-D space.\n"
+        "• Absolute silhouette stays modest (continuous language manifolds); TF-IDF gives slightly higher topic diversity.",
+        pt=12.6, color=MUTED_TEXT,
+    )
+
+    _add_rect(s_res, 6.18, 4.06, 3.30, 2.54, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    s_res.shapes.add_picture(os.path.join(FIG_PREVIEW, "svd_sweep.png"), Inches(6.23), Inches(4.22), width=Inches(3.20))
+    _add_textbox(s_res, 6.23, 6.32, 3.20, 0.25, "SVD dimensionality sweep", pt=10.5, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+
+    _add_rect(s_res, 9.65, 4.06, 2.95, 2.54, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    s_res.shapes.add_picture(os.path.join(FIG_PREVIEW, "sentiment_cm.png"), Inches(9.75), Inches(4.10), width=Inches(2.75))
+    _add_textbox(s_res, 9.70, 6.32, 2.85, 0.25, "RoBERTa confusion matrix (N=120)", pt=10.5, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+
+    # 10. Slide 14: Ablation Study (A0-A6) — Single-line card title!
+    s_abl = _find_slide_by_title(prs, "Ablation Study")
+    _clear_body_shapes(s_abl)
+    _setup_content_chrome(
+        s_abl,
+        "Ablation Study (A0–A6)",
+        "Empirical comparison — identical 498-record airline sample",
+        14,
+    )
+    a0 = ea["configurations"]["A0_full_system"]
+    _draw_styled_table(
+        s_abl,
+        x=0.80,
+        top=1.98,
+        col_widths=[1.85, 3.15, 3.55],
+        headers=["Config", "Change tested", "Measured observation"],
+        rows=[
+            ["A0 — Reference", "Full pipeline (dataset labels)", f"Sil. {a0['clustering_silhouette']:.4f}; DB {a0['davies_bouldin']:.4f}; top {a0['top_issue_score']:.4f}"],
+            ["A1 — No temporal", "Static volume & sentiment only", "Issue ranks shift up to 2 positions; top changes"],
+            ["A2 — No SBERT", "Lexical TF-IDF + K-Means", "Sil. 0.0176; DB 6.3747"],
+            ["A3 — No sentiment", "Remove negative weight", "Issue ranks shift up to 1 position"],
+            ["A4 — No FDR", "Raw vs BH-FDR factor test", "3 raw factors → 2 retained after FDR"],
+            ["A5 — No stance", "Naive sentiment vs stance rules", "14 naive vs 6 verified + 9 uncertain (top-15)"],
+            ["A6 — No SVD", "Raw 384-D SBERT + K-Means", "Sil. 0.0347; DB 3.8406"],
+        ],
+        header_h=0.45,
+        row_h=0.55,
+        hdr_pt=13.5,
+        cell_pt=12.0,
+    )
+
+    _add_rect(s_abl, 9.52, 1.98, 3.08, 4.30, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
+    _add_textbox(s_abl, 9.60, 2.06, 2.92, 0.34, "A5 Evidence Guard (N = 15)", pt=12.8, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
+    _add_rect(s_abl, 9.62, 2.48, 2.88, 2.02, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    s_abl.shapes.add_picture(os.path.join(FIG_PREVIEW, "evidence_ablation.png"), Inches(9.66), Inches(2.58), width=Inches(2.80))
+    _add_textbox(
+        s_abl, 9.65, 4.62, 2.82, 1.56,
+        "• 8 of 14 naive 'supporting' quotes lacked a verified reference to candidate 'delay'.\n"
+        "• Saved A0 top issue records 0 verified supporting quotes, demonstrating honest abstention.",
+        pt=11.8, color=DARK_TEXT,
+    )
+    _add_textbox(
+        s_abl, 0.80, 6.46, 11.75, 0.32,
+        "Note: A0 uses dataset sentiment labels; A5 reports rule-based stance/abstention rather than annotated stance accuracy.",
+        pt=12.8, color=MUTED_TEXT,
+    )
+
+    # 11. Slide 15: Discussion and Limitations
+    s_disc = _find_slide_by_title(prs, "Discussion and Limitations")
+    _set_text(s_disc.shapes[1], "15", pt=11.5, color=WHITE)
+
+    # 12. Slide 16: References
+    s_ref = _find_slide_by_title(prs, "References")
+    _clear_body_shapes(s_ref)
+    _setup_content_chrome(s_ref, "References", "Research publications, models, dataset, and repository", 16)
+    refs = [
+        "[1] Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. EMNLP-IJCNLP.",
+        "[2] Grootendorst, M. (2022). BERTopic: Neural topic modeling with a class-based TF-IDF procedure. arXiv:2203.05794.",
+        "[3] Page, E. S. (1954). Continuous Inspection Schemes. Biometrika, 41(1/2), 100–115.",
+        "[4] Benjamini, Y., & Hochberg, Y. (1995). Controlling the False Discovery Rate. JRSS B, 57(1), 289–300.",
+        "[5] Cardiff NLP. twitter-roberta-base-sentiment-latest. Hugging Face Model Card.",
+        "[6] CrowdFlower. Twitter US Airline Sentiment Corpus. Kaggle Benchmark Dataset.",
+        "[7] Pedregosa, F., et al. (2011). Scikit-learn: Machine Learning in Python. JMLR, 12, 2825–2830.",
+        "[8] VoiceMiner Source Code and Reproducible Experiments (Team 21): github.com/Utsav-CODE-BOT/ta-endsem",
+    ]
+    ry = 1.98
+    for ref in refs:
+        _add_textbox(s_ref, 0.88, ry, 11.65, 0.56, ref, pt=13.4, color=DARK_TEXT)
+        ry += 0.58
+
+    if added_new_ui:
+        _move_slide(prs, len(prs.slides) - 1, 11)
+
+    notes_list = [
+        "Title Slide: Introduce Team 21 and VoiceMiner—an end-to-end NLP system combining semantic clustering, temporal trend analysis, statistical candidate-factor mining, and evidence-grounded stance auditing.",
+        "Introduction: Highlight why keyword/sentiment dashboards fail—paraphrases scatter issues, static counts hide accelerating glitches, and sentiment alone cannot pinpoint candidate operational factors.",
+        "Problem Statement: State the inputs (text, optional timestamps, source, metadata) and 4 outputs (clusters, emerging rankings, candidate factors, and supporting/uncertain evidence).",
+        "Literature Summary: Clarify that we combine 4 peer-reviewed building blocks cleanly (SBERT embeddings, c-TF-IDF labels, Page CUSUM change detection, Benjamini-Hochberg FDR) rather than claiming BERTopic verbatim.",
+        "Research Gap: Walk row-by-row through the 4 limitations solved and stress causal discipline: candidate associations, not verified causal proof.",
+        "Objectives: Summarize the 6 measurable engineering and research objectives from traceable ingestion to web UI and ablation validation.",
+        "Architecture Flow: Explain the two branches clearly—Clusters, Aspects, and Trends feed EmergingScore ranking AND Fisher/BH-FDR factor mining in parallel, all published via atomic AnalysisSnapshot to FastAPI + SQLite + React.",
+        "Module-wise Methodology: Emphasize timestamp integrity—requires >=5 valid timestamps and >=50% coverage, otherwise sets TEMPORAL_UNAVAILABLE instead of fabricating dates.",
+        "EmergingScore Logic: Explain the 5 normalized signals (0.30 growth + 0.20 volume + 0.20 recentness + 0.20 negative sentiment + 0.10 coherence) and separate Sample Support counts from operational priority.",
+        "Data Description: Clarify roles—1,000-row (999 valid) airline sample powers live UI demos; deterministic first-500 prefix -> 498 valid items powers RQ1 & A0-A6; 120 labeled texts test RoBERTa; 500 synthetic SaaS entries show domain transfer.",
+        "Implementation Details: Highlight engineering rigor—immutable AnalysisSnapshot for concurrent read isolation, atomic SQLite rollback on DB failures, and 52 verified pytest functions.",
+        "Application Interface: Point to the live Overview Console (999 airline records, 7-emotion cosine anchors) and Root-Cause Investigation page (Lift/NPMI/BH-FDR, NetworkX graph, and non-causal guardrail banner).",
+        "Results & Analysis: Show Silhouette (+118.2% over TF-IDF) measured in shared 384-D SBERT space, SVD sweep justifying 10-D compression (97.4% coordinate reduction), and RoBERTa 83.33% accuracy / 0.7960 macro-F1 with zero inference errors.",
+        "Ablation Study (A0-A6): Explain rank displacement (A1 shifts up to 2 spots; A3 shifts 1), FDR pruning (3->2 factors in A4), and the A5 chart showing 8 of 14 naive quotes abstained when checking candidate factor 'delay'.",
+        "Discussion & Limitations: Be transparent—small sample, A0 uses dataset sentiment labels, A5 has no human-labeled stance ground truth, and statistical co-occurrence requires human operational verification.",
+        "References: Acknowledge all foundational papers, the CardiffNLP sentiment model, Kaggle dataset, scikit-learn, and the reproducible GitHub repository.",
+    ]
+    for s_idx, note in enumerate(notes_list):
+        _set_notes(prs.slides[s_idx], note)
+
+    prs.save(PPTX_PATH)
+    print(f"Successfully updated {PPTX_PATH} ({len(prs.slides)} slides).")
+
+
+if __name__ == "__main__":
+    main()
