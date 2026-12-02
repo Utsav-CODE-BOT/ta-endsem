@@ -48,152 +48,210 @@ def _save_both(fig: plt.Figure, stem: str, tight_pad: float = 0.06) -> None:
 
 def generate_architecture_diagram() -> None:
     """
-    Fig. 1: Clean vector architecture diagram accurately reflecting PipelineService execution
-    with generous padding so labels never cross borders or arrows.
+    Fig. 1: Clean grayscale IEEE-grade system architecture reconstructed from PipelineService
+    with explicit separation between Branch A (Emerging-Issue Prioritization) and Branch B
+    (Candidate-Factor Investigation), eliminating spurious cross-branch dependencies.
     """
-    fig, ax = plt.subplots(figsize=(11.2, 4.75))
-    ax.set_xlim(0, 11.2)
-    ax.set_ylim(0, 4.75)
+    fig, ax = plt.subplots(figsize=(12.4, 5.70))
+    fig.patch.set_facecolor("#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
+    ax.set_xlim(0, 12.4)
+    ax.set_ylim(0, 5.70)
     ax.axis("off")
 
-    border_col = "#3B4A58"
-    fill_col = "#F7F9FB"
-    header_col = "#16212C"
-    sub_col = "#364554"
-    arrow_col = "#3B4A58"
+    border_col = "#2E2E2E"
+    fill_col = "#F4F5F7"
+    branch_fill = "#FAFAFB"
+    branch_border = "#8A8F98"
+    header_col = "#111111"
+    sub_col = "#383838"
+    arrow_col = "#222222"
 
-    def draw_node(x: float, y: float, w: float, h: float, title: str, subtitle: str, highlight: bool = False):
-        fc = "#F0F4F8" if highlight else fill_col
+    def draw_node(
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        title: str,
+        subtitle: str,
+        shaded: bool = False,
+        title_pt: float = 8.4,
+        sub_pt: float = 6.9,
+    ):
+        fc = "#E9ECEF" if shaded else fill_col
         patch = FancyBboxPatch(
             (x, y),
             w,
             h,
-            boxstyle="round,pad=0.02,rounding_size=0.09",
+            boxstyle="round,pad=0.015,rounding_size=0.06",
             facecolor=fc,
             edgecolor=border_col,
-            linewidth=1.2,
-            zorder=2,
+            linewidth=1.05,
+            zorder=3,
         )
         ax.add_patch(patch)
         ax.text(
             x + w / 2.0,
-            y + h * 0.65,
+            y + h * 0.67,
             title,
             ha="center",
             va="center",
-            fontsize=9.4,
+            fontsize=title_pt,
             fontweight="bold",
             color=header_col,
-            zorder=3,
+            zorder=4,
         )
         ax.text(
             x + w / 2.0,
-            y + h * 0.30,
+            y + h * 0.28,
             subtitle,
             ha="center",
             va="center",
-            fontsize=7.3,
+            fontsize=sub_pt,
             color=sub_col,
-            linespacing=1.18,
-            zorder=3,
+            linespacing=1.15,
+            zorder=4,
         )
 
-    def draw_arrow(p1, p2, rad: float = 0.0):
+    def draw_arrow(p1, p2):
         arr = FancyArrowPatch(
             p1,
             p2,
-            arrowstyle="-|>,head_length=5,head_width=3.2",
+            arrowstyle="-|>,head_length=4.8,head_width=2.9",
             color=arrow_col,
-            linewidth=1.15,
-            connectionstyle=f"arc3,rad={rad}",
-            zorder=1,
+            linewidth=1.0,
+            zorder=2,
         )
         ax.add_patch(arr)
 
-    def draw_polyline(points):
-        xs = [p[0] for p in points[:-1]]
-        ys = [p[1] for p in points[:-1]]
-        ax.plot(xs, ys, color=arrow_col, linewidth=1.15, zorder=1)
-        draw_arrow(points[-2], points[-1])
+    def draw_line(p1, p2):
+        ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color=arrow_col, linewidth=1.0, zorder=2)
 
-    # Row 1: Ingestion & Semantic Issue Discovery (y = 3.55, h = 0.90)
-    r1_y, r1_h = 3.55, 0.90
-    r1_w = 1.92
-    r1_xs = [0.15, 2.39, 4.63, 6.87, 9.11]
+    # --- Tier 1: Upstream Ingestion & Semantic Clustering (y = 4.66 .. 5.50) ---
+    r1_y, r1_h, r1_w = 4.66, 0.84, 2.18
+    r1_xs = [0.22, 2.66, 5.10, 7.54, 9.98]
     r1_nodes = [
-        ("Feedback Sources", "Airline / SaaS / uploads"),
-        ("Data Ingestion", "Clean, validate, deduplicate"),
-        ("Semantic NLP", "SBERT embeddings (384-D)"),
-        ("Issue Discovery", "SVD(10-D) + K-Means"),
-        ("Cluster Profiles", "c-TF-IDF topics, centroids"),
+        ("1. Feedback Sources", "Airline | SaaS |\nCSV / JSON / Excel uploads"),
+        ("2. Data Ingestion", "Clean text | Record IDs |\nTimestamps | Deduplication"),
+        ("3. Semantic NLP", "Sentence-BERT\n(384-D embeddings)"),
+        ("4. Issue Discovery", "TruncatedSVD (10-D) |\nK-Means | c-TF-IDF"),
+        ("5. Cluster Profiles", "Issue names | Cluster IDs |\nEmpirical coherence"),
     ]
     for x, (t, s) in zip(r1_xs, r1_nodes):
         draw_node(x, r1_y, r1_w, r1_h, t, s)
-
     for i in range(len(r1_xs) - 1):
-        draw_arrow((r1_xs[i] + r1_w + 0.02, r1_y + r1_h / 2), (r1_xs[i + 1] - 0.02, r1_y + r1_h / 2))
+        draw_arrow((r1_xs[i] + r1_w + 0.015, r1_y + r1_h / 2), (r1_xs[i + 1] - 0.015, r1_y + r1_h / 2))
 
-    # Row 2: Enrichment, Temporal Trends, Scoring & Candidate Factor Mining (y = 1.85, h = 0.96)
-    r2_y, r2_h = 1.85, 0.96
-    r2_specs = [
-        (0.45, 2.30, "Sentiment & Aspects", "RoBERTa + grammar aspects"),
-        (3.05, 2.40, "Temporal Modeling", "Z-score, EWMA, CUSUM, Bayes"),
-        (5.75, 2.55, "EmergingScore Ranker", "Growth + vol + recent +\nnegativity + coherence"),
-        (8.60, 2.45, "Candidate Factors", "Fisher test, Lift, NPMI, BH-FDR"),
-    ]
-    for x, w, t, s in r2_specs:
-        draw_node(x, r2_y, w, r2_h, t, s)
+    # --- Two Downstream Branch Enclosures (y = 1.44 .. 4.22) ---
+    ax.add_patch(FancyBboxPatch(
+        (0.22, 1.44), 5.76, 2.78,
+        boxstyle="round,pad=0.015,rounding_size=0.08",
+        facecolor=branch_fill, edgecolor=branch_border, linewidth=0.95, linestyle=(0, (5, 3)), zorder=1
+    ))
+    ax.text(3.10, 4.02, "Branch A — Emerging-Issue Prioritization", fontsize=8.5, fontweight="bold", color="#111111", ha="center", va="center", zorder=4)
 
-    # Clean orthogonal routing from Row 1 to Row 2
-    bus1_y = 3.20
-    # Feed Ingestion + Semantic NLP into horizontal bus at y=3.20
-    ax.plot([r1_xs[1] + r1_w / 2, r1_xs[1] + r1_w / 2], [r1_y - 0.02, bus1_y], color=arrow_col, lw=1.15)
-    ax.plot([r1_xs[2] + r1_w / 2, r1_xs[2] + r1_w / 2], [r1_y - 0.02, bus1_y], color=arrow_col, lw=1.15)
-    ax.plot([r1_xs[4] + r1_w / 2, r1_xs[4] + r1_w / 2], [r1_y - 0.02, bus1_y], color=arrow_col, lw=1.15)
-    ax.plot([1.60, r1_xs[4] + r1_w / 2], [bus1_y, bus1_y], color=arrow_col, lw=1.15)
+    ax.add_patch(FancyBboxPatch(
+        (6.42, 1.44), 5.76, 2.78,
+        boxstyle="round,pad=0.015,rounding_size=0.08",
+        facecolor=branch_fill, edgecolor=branch_border, linewidth=0.95, linestyle=(0, (5, 3)), zorder=1
+    ))
+    ax.text(9.30, 4.02, "Branch B — Candidate-Factor Investigation", fontsize=8.5, fontweight="bold", color="#111111", ha="center", va="center", zorder=4)
 
-    # Drops down from bus1_y to Row 2 nodes
-    draw_arrow((1.60, bus1_y), (1.60, r2_y + r2_h + 0.02))           # into Sentiment & Aspects
-    draw_arrow((4.25, bus1_y), (4.25, r2_y + r2_h + 0.02))           # into Temporal Modeling
-    draw_arrow((7.025, bus1_y), (7.025, r2_y + r2_h + 0.02))         # into EmergingScore Ranker
-    draw_arrow((9.825, bus1_y), (9.825, r2_y + r2_h + 0.02))         # into Candidate Factors
+    # --- Upstream Bus Routing (y = 4.42) ---
+    bus1_y = 4.42
+    ing_cx = r1_xs[1] + r1_w / 2.0
+    sbert_cx = r1_xs[2] + r1_w / 2.0
+    prof_cx = r1_xs[4] + r1_w / 2.0
+    a_tap_l, a_tap_r = 0.92, 5.28
+    b_tap_l, b_tap_r = 7.12, 11.48
 
-    # Horizontal dependencies within Row 2
-    draw_arrow((0.45 + 2.30 + 0.02, r2_y + r2_h / 2), (3.05 - 0.02, r2_y + r2_h / 2))
-    draw_arrow((3.05 + 2.40 + 0.02, r2_y + r2_h / 2), (5.75 - 0.02, r2_y + r2_h / 2))
+    draw_line((ing_cx, r1_y - 0.015), (ing_cx, bus1_y))
+    draw_line((sbert_cx, r1_y - 0.015), (sbert_cx, bus1_y))
+    draw_line((prof_cx, r1_y - 0.015), (prof_cx, bus1_y))
+    draw_line((a_tap_l, bus1_y), (b_tap_r, bus1_y))
 
-    # Temporal CUSUM + Cluster Profiles -> Candidate Factors subtle top bypass below bus
-    # Row 2 bottom connections to Row 3 (y = 0.42, h = 0.90)
-    r3_y, r3_h = 0.42, 0.90
-    r3_specs = [
-        (0.95, 2.75, "Evidence Audit", "Retrieve, factor-match, stance"),
-        (4.25, 2.95, "Backend & Storage", "FastAPI, immutable snapshot, SQLite"),
-        (7.75, 2.85, "Research Dashboard", "React / TypeScript interactive UI"),
-    ]
-    for x, w, t, s in r3_specs:
-        draw_node(x, r3_y, w, r3_h, t, s, highlight=(t == "Backend & Storage"))
+    # --- Branch A Nodes ---
+    a_top_y, a_top_h = 3.04, 0.74
+    a1_x, a1_w = 0.40, 2.58
+    a2_x, a2_w = 3.22, 2.58
+    draw_node(a1_x, a_top_y, a1_w, a_top_h, "A1. Temporal Analysis", "Rolling Z-score | EWMA |\nCUSUM | Bayesian surge")
+    draw_node(a2_x, a_top_y, a2_w, a_top_h, "A2. Sentiment & Volume", "RoBERTa / labels | Volume |\nEmpirical cluster coherence")
 
-    bus2_y = 1.56
-    # EmergingScore & Candidate Factors feed Backend & Storage; Candidate Factors also informs Evidence Audit
-    ax.plot([7.025, 7.025], [r2_y - 0.02, bus2_y], color=arrow_col, lw=1.15)
-    ax.plot([9.825, 9.825], [r2_y - 0.02, bus2_y], color=arrow_col, lw=1.15)
-    ax.plot([2.325, 9.825], [bus2_y, bus2_y], color=arrow_col, lw=1.15)
+    draw_arrow((a_tap_l, bus1_y), (a_tap_l, a_top_y + a_top_h + 0.015))
+    draw_arrow((a_tap_r, bus1_y), (a_tap_r, a_top_y + a_top_h + 0.015))
 
-    draw_arrow((2.325, bus2_y), (2.325, r3_y + r3_h + 0.02))         # -> Evidence Audit
-    draw_arrow((5.725, bus2_y), (5.725, r3_y + r3_h + 0.02))         # -> Backend & Storage
+    a3_x, a3_y, a3_w, a3_h = 0.40, 2.20, 5.40, 0.58
+    draw_node(
+        a3_x, a3_y, a3_w, a3_h,
+        "A3. EmergingScore Prioritization",
+        "0.30 Growth + 0.20 Volume + 0.20 Recentness + 0.20 Negative + 0.10 Coherence",
+        sub_pt=6.8,
+    )
+    draw_arrow((a1_x + a1_w / 2.0, a_top_y - 0.015), (a1_x + a1_w / 2.0, a3_y + a3_h + 0.015))
+    draw_arrow((a2_x + a2_w / 2.0, a_top_y - 0.015), (a2_x + a2_w / 2.0, a3_y + a3_h + 0.015))
 
-    # Row 3 horizontal arrows
-    draw_arrow((0.95 + 2.75 + 0.02, r3_y + r3_h / 2), (4.25 - 0.02, r3_y + r3_h / 2))
-    draw_arrow((4.25 + 2.95 + 0.02, r3_y + r3_h / 2), (7.75 - 0.02, r3_y + r3_h / 2))
+    a4_x, a4_y, a4_w, a4_h = 0.85, 1.52, 4.50, 0.48
+    draw_node(a4_x, a4_y, a4_w, a4_h, "A4. Ranked Emerging Issues", "Priority tiers + separate sample-support confidence flags", shaded=True)
+    draw_arrow((a3_x + a3_w / 2.0, a3_y - 0.015), (a3_x + a3_w / 2.0, a4_y + a4_h + 0.015))
+
+    # --- Branch B Nodes ---
+    b_top_y, b_top_h = 3.04, 0.74
+    b1_x, b1_w = 6.60, 2.52
+    b2_x, b2_w = 9.48, 2.52
+    draw_node(b1_x, b_top_y, b1_w, b_top_h, "B1. Aspect & Metadata", "Aspect extraction | Entities |\nAllowlisted metadata")
+    draw_node(b2_x, b_top_y, b2_w, b_top_h, "B2. Statistical Association", "2×2 table | Fisher Exact Test |\nLift | PMI / NPMI")
+
+    draw_arrow((b_tap_l, bus1_y), (b_tap_l, b_top_y + b_top_h + 0.015))
+    draw_arrow((b_tap_r, bus1_y), (b_tap_r, b_top_y + b_top_h + 0.015))
+    draw_arrow((b1_x + b1_w + 0.015, b_top_y + b_top_h / 2.0), (b2_x - 0.015, b_top_y + b_top_h / 2.0))
+
+    b3_x, b3_y, b3_w, b3_h = 6.60, 2.20, 2.52, 0.58
+    b4_x, b4_w = 9.48, 2.52
+    draw_node(b4_x, b3_y, b4_w, b3_h, "B3. Benjamini–Hochberg FDR", "Multiple-testing correction\n(α = 0.05) + screening")
+    draw_node(b3_x, b3_y, b3_w, b3_h, "B4. Candidate Factors", "Non-causal ranked factors\n+ NetworkX topology graph", shaded=True)
+
+    draw_arrow((b2_x + b2_w / 2.0, b_top_y - 0.015), (b2_x + b2_w / 2.0, b3_y + b3_h + 0.015))
+    draw_arrow((b4_x - 0.015, b3_y + b3_h / 2.0), (b3_x + b3_w + 0.015, b3_y + b3_h / 2.0))
+
+    b5_x, b5_y, b5_w, b5_h = 6.60, 1.52, 5.40, 0.48
+    draw_node(
+        b5_x, b5_y, b5_w, b5_h,
+        "B5. Evidence Retrieval & Stance Audit",
+        "Factor-checked retrieval → Supporting | Contradicting | Neutral | Uncertain",
+        shaded=True,
+    )
+    draw_arrow((b3_x + b3_w / 2.0, b3_y - 0.015), (b3_x + b3_w / 2.0, b5_y + b5_h + 0.015))
+
+    # --- Tier 3: Snapshot Publication, Backend & UI (y = 0.34 .. 1.00) ---
+    r3_y, r3_h = 0.34, 0.66
+    s1_x, s1_w = 0.56, 3.56
+    s2_x, s2_w = 4.54, 3.32
+    s3_x, s3_w = 8.28, 3.56
+    draw_node(s1_x, r3_y, s1_w, r3_h, "Consistent Analysis Snapshot", "Atomic read-only state (clusters, issues,\nhypotheses, graph, evidence retriever)", shaded=True)
+    draw_node(s2_x, r3_y, s2_w, r3_h, "FastAPI Backend + SQLite", "REST endpoints (/api/...) +\natomic SQLite rollback transaction")
+    draw_node(s3_x, r3_y, s3_w, r3_h, "React / TypeScript Dashboard", "Overview | Emerging | Root-Cause |\nText Analyzer | Evaluation & RQ")
+
+    bus2_y = 1.22
+    a_out_x = a4_x + a4_w / 2.0
+    b_out_x = b5_x + b5_w / 2.0
+    snap_cx = s1_x + s1_w / 2.0
+    draw_line((a_out_x, a4_y - 0.015), (a_out_x, bus2_y))
+    draw_line((b_out_x, b5_y - 0.015), (b_out_x, bus2_y))
+    draw_line((snap_cx, bus2_y), (b_out_x, bus2_y))
+    draw_arrow((snap_cx, bus2_y), (snap_cx, r3_y + r3_h + 0.015))
+
+    draw_arrow((s1_x + s1_w + 0.015, r3_y + r3_h / 2.0), (s2_x - 0.015, r3_y + r3_h / 2.0))
+    draw_arrow((s2_x + s2_w + 0.015, r3_y + r3_h / 2.0), (s3_x - 0.015, r3_y + r3_h / 2.0))
 
     ax.text(
-        0.15,
-        0.08,
-        "Each pipeline run publishes an atomic read-only AnalysisSnapshot; evidence retrieval queries the active snapshot.",
-        fontsize=7.6,
-        color="#475569",
-        ha="left",
+        6.20,
+        0.07,
+        "Note: Temporal modeling (A1) runs independently of sentiment; candidate factors (B4) indicate statistical associations, not proven causation.",
+        fontsize=7.1,
+        color="#333333",
+        ha="center",
         va="bottom",
+        style="italic",
     )
 
     _save_both(fig, "architecture", tight_pad=0.05)

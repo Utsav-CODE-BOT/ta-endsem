@@ -6,6 +6,7 @@ embed live UI screenshots and reproducible experimental charts, and add viva spe
 
 import json
 import os
+from PIL import Image
 from pptx import Presentation
 from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
@@ -164,19 +165,65 @@ def _find_slide_by_title(prs: Presentation, prefix: str):
     return None
 
 
+def _delete_slide(prs: Presentation, slide):
+    if slide is None:
+        return
+    sldIdLst = prs.slides._sldIdLst
+    rId = None
+    for sldId in list(sldIdLst):
+        if prs.slides.get(sldId.id) is slide:
+            rId = sldId.rId
+            sldIdLst.remove(sldId)
+            break
+    if rId is not None:
+        prs.part.drop_rel(rId)
+
+
+def _set_footer_num(slide, page_num: int):
+    num_box = None
+    for sh in slide.shapes:
+        if sh.has_text_frame and sh.left.inches < 1.2 and sh.top.inches > 6.9:
+            num_box = sh
+            break
+    if num_box is None:
+        _add_textbox(slide, 0.70, 7.06, 0.48, 0.25, str(page_num), pt=11.5, color=WHITE)
+    else:
+        _set_text(num_box, str(page_num), pt=11.5, bold=False, color=WHITE)
+
+
+def _crop_ui_panels():
+    """Crop redundant left nav sidebar from real UI screenshots while keeping breadcrumbs & aspect ratio."""
+    crops = [
+        ("ui_overview.png", "ui_overview_panel.png", (436, 26, 2708, 1664)),
+        ("ui_rootcause.png", "ui_rootcause_panel.png", (436, 26, 2708, 1664)),
+    ]
+    for src_name, dst_name, box in crops:
+        src = os.path.join(FIG_PREVIEW, src_name)
+        dst = os.path.join(FIG_PREVIEW, dst_name)
+        with Image.open(src) as im:
+            im.crop(box).save(dst, format="PNG", optimize=True)
+        print(f"Cropped lossless UI panel: {dst_name}")
+
+
 def _set_notes(slide, note_text: str):
     notes_slide = slide.notes_slide
     notes_slide.notes_text_frame.text = note_text
 
 
 def main():
+    _crop_ui_panels()
     cb = json.load(open(os.path.join(EXP_DIR, "clustering_benchmark.json"), encoding="utf-8"))
     se = json.load(open(os.path.join(EXP_DIR, "sentiment_evaluation.json"), encoding="utf-8"))
     ea = json.load(open(os.path.join(EXP_DIR, "ablation", "empirical_ablation_results.json"), encoding="utf-8"))
 
     prs = Presentation(PPTX_PATH)
 
-    # 1. Slide 1: Aligned Title + Full Formal Names & Roll Order
+    # Remove redundant Implementation Details slide if present to keep exact 15-slide structure
+    s_impl = _find_slide_by_title(prs, "Implementation Details")
+    if s_impl is not None:
+        _delete_slide(prs, s_impl)
+
+    # 1. Slide 1: Aligned Title + Full Formal Names & Roll Order (matches IEEE paper)
     s1 = prs.slides[0]
     for idx, sh in enumerate(s1.shapes):
         if idx == 1:
@@ -214,7 +261,7 @@ def main():
         elif idx == 10:
             sh.left = Inches(6.05)
             sh.width = Inches(4.10)
-            _set_text(sh, "Utsav D.", pt=15.0, color=WHITE)
+            _set_text(sh, "Utsav D", pt=15.0, color=WHITE)
         elif idx == 11:
             sh.left = Inches(10.25)
             sh.width = Inches(2.55)
@@ -250,80 +297,68 @@ def main():
     s3.shapes[9].left = Inches(2.85)
     s3.shapes[9].width = Inches(9.45)
 
-    # 4. Slide 7: Accurate Branched Architecture Flow (Zero title/subtitle overlap)
+    # 4. Slide 7: Embed Corrected Phase 3 Architecture Diagram cleanly with aspect ratio preserved
     s7 = _find_slide_by_title(prs, "Proposed Methodology")
     _clear_body_shapes(s7)
-    _setup_content_chrome(s7, "Proposed Methodology", "System architecture and implemented data flow", 7)
+    _setup_content_chrome(
+        s7,
+        "Proposed Methodology",
+        "System architecture: parallel prioritization and candidate-factor branches",
+        7,
+    )
+    arch_img = os.path.join(FIG_PREVIEW, "architecture.png")
+    with Image.open(arch_img) as im:
+        aw, ah = im.size
+    max_w, max_h = 11.40, 4.72
+    scale = min(max_w / aw, max_h / ah)
+    disp_w, disp_h = aw * scale, ah * scale
+    disp_x = (13.333 - disp_w) / 2.0
+    disp_y = 1.94 + (max_h - disp_h) / 2.0
+    s7.shapes.add_picture(arch_img, Inches(disp_x), Inches(disp_y), width=Inches(disp_w), height=Inches(disp_h))
 
-    r1_y, r1_h, r1_w = 2.00, 0.96, 2.55
-    r1_xs = [0.80, 3.85, 6.90, 9.95]
-    r1_items = [
-        ("1. Sources", "Airline / SaaS / uploads"),
-        ("2. Preprocess", "Clean, dates, IDs"),
-        ("3. Semantic NLP", "SBERT (384-D embeddings)"),
-        ("4. Issue Discovery", "SVD(10-D), K-Means, c-TF-IDF"),
-    ]
-    for x, (t, sub) in zip(r1_xs, r1_items):
-        _add_rect(s7, x, r1_y, r1_w, r1_h, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
-        _add_textbox(s7, x + 0.06, r1_y + 0.12, r1_w - 0.12, 0.30, t, pt=14.5, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
-        _add_textbox(s7, x + 0.06, r1_y + 0.48, r1_w - 0.12, 0.40, sub, pt=11.8, color=DARK_TEXT, align=PP_ALIGN.CENTER)
-    for x in r1_xs[:-1]:
-        _add_textbox(s7, x + r1_w + 0.04, r1_y + 0.25, 0.42, 0.40, "→", pt=21.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
-
-    bus1_y = 3.20
-    for cx in [5.125, 8.175, 11.225]:
-        _add_line(s7, cx, r1_y + r1_h, cx, bus1_y, color=MUTED_TEXT, width_pt=1.1)
-    _add_line(s7, 2.075, bus1_y, 11.225, bus1_y, color=MUTED_TEXT, width_pt=1.1)
-    for cx in [2.075, 5.125, 8.175, 11.225]:
-        _add_line(s7, cx, bus1_y, cx, 3.55, color=MUTED_TEXT, width_pt=1.1)
-        _add_textbox(s7, cx - 0.20, 3.28, 0.40, 0.28, "↓", pt=16.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
-
-    r2_y, r2_h, r2_w = 3.58, 1.00, 2.55
-    r2_items = [
-        ("5a. Sentiment/Aspects", "RoBERTa + aspects"),
-        ("5b. Temporal Trends", "Z-score, EWMA, CUSUM, Bayes"),
-        ("6. Priority Ranking", "Weighted EmergingScore"),
-        ("7. Factor Mining", "Fisher, Lift, NPMI, BH-FDR"),
-    ]
-    for x, (t, sub) in zip(r1_xs, r2_items):
-        _add_rect(s7, x, r2_y, r2_w, r2_h, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
-        _add_textbox(s7, x + 0.06, r2_y + 0.12, r2_w - 0.12, 0.30, t, pt=13.5, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
-        _add_textbox(s7, x + 0.06, r2_y + 0.50, r2_w - 0.12, 0.42, sub, pt=11.8, color=DARK_TEXT, align=PP_ALIGN.CENTER)
-    for x in r1_xs[:2]:
-        _add_textbox(s7, x + r2_w + 0.04, r2_y + 0.28, 0.42, 0.40, "→", pt=21.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
-
-    bus2_y = 4.82
-    _add_line(s7, 8.175, r2_y + r2_h, 8.175, bus2_y, color=MUTED_TEXT, width_pt=1.1)
-    _add_line(s7, 11.225, r2_y + r2_h, 11.225, bus2_y, color=MUTED_TEXT, width_pt=1.1)
-    _add_line(s7, 3.60, bus2_y, 11.225, bus2_y, color=MUTED_TEXT, width_pt=1.1)
-    for cx in [3.60, 9.70]:
-        _add_line(s7, cx, bus2_y, cx, 5.15, color=MUTED_TEXT, width_pt=1.1)
-        _add_textbox(s7, cx - 0.20, 4.90, 0.40, 0.28, "↓", pt=16.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
-
-    _add_rect(s7, 0.80, 5.18, 5.60, 0.88, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
-    _add_textbox(s7, 0.90, 5.28, 5.40, 0.30, "8. Evidence Audit", pt=15.0, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
-    _add_textbox(s7, 0.90, 5.60, 5.40, 0.36, "Factor-conditioned stance (Support / Contradict / Uncertain)", pt=12.4, color=DARK_TEXT, align=PP_ALIGN.CENTER)
-
-    _add_textbox(s7, 6.45, 5.38, 0.42, 0.40, "→", pt=21.0, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
-
-    _add_rect(s7, 6.90, 5.18, 5.60, 0.88, fill_rgb=HDR_FILL, line_rgb=LINE_GRAY)
-    _add_textbox(s7, 7.00, 5.28, 5.40, 0.30, "9. Backend & Research UI", pt=15.0, bold=True, color=DARK_TEXT, align=PP_ALIGN.CENTER)
-    _add_textbox(s7, 7.00, 5.60, 5.40, 0.36, "FastAPI + atomic AnalysisSnapshot + SQLite + React dashboard", pt=12.4, color=DARK_TEXT, align=PP_ALIGN.CENTER)
-
+    # 5. Slide 8: Consolidated Module-wise Methodology & Implementation Slide
+    s8 = _find_slide_by_title(prs, "Module-wise Methodology") or _find_slide_by_title(prs, "Methodology & Implementation")
+    _clear_body_shapes(s8)
+    _setup_content_chrome(
+        s8,
+        "Methodology & Implementation",
+        "Processing modules, technology stack, and runtime safeguards",
+        8,
+    )
+    end_y8 = _draw_styled_table(
+        s8,
+        x=0.80,
+        top=1.94,
+        col_widths=[2.65, 4.75, 4.35],
+        headers=["Module / Layer", "Method & Libraries", "Output & Runtime Role"],
+        rows=[
+            ["Ingestion & Preprocess", "Python, pandas; CSV/JSON/XLS validation, dedup", "Cleaned feedback, IDs & preserved timestamps"],
+            ["Semantic NLP & Aspects", "Sentence-BERT (384-D), RoBERTa, anchor/rules", "Embeddings, 3-class sentiment & aspects"],
+            ["Issue Clustering", "scikit-learn TruncatedSVD (10-D), K-Means, c-TF-IDF", "Cluster profiles, labels & empirical coherence"],
+            ["Branch A: Temporal & Score", "Prior-only Z-score, EWMA, CUSUM, Bayes; Ranker", "Growth trends & weighted EmergingScore"],
+            ["Branch B: Factor & Stance", "SciPy Fisher test, Lift/NPMI, BH-FDR, NetworkX", "Screened factors & hypothesis-checked stance"],
+            ["Serving & Research UI", "FastAPI, SQLAlchemy, SQLite; React, TypeScript", "Atomic AnalysisSnapshot, rollback & dashboard"],
+        ],
+        header_h=0.44,
+        row_h=0.61,
+        hdr_pt=14.0,
+        cell_pt=12.6,
+    )
     _add_textbox(
-        s7, 0.80, 6.26, 11.70, 0.36,
-        "Clusters, aspects & temporal change-points jointly feed Ranking (6) and Candidate Factor Mining (7).",
-        pt=13.5, color=MUTED_TEXT,
+        s8, 0.80, end_y8 + 0.16, 11.75, 0.50,
+        "Safeguards: Requires ≥5 valid timestamps & ≥50% coverage (else TEMPORAL_UNAVAILABLE)  |  "
+        "Atomic SQLite rollback  |  52 defined automated pytest tests.",
+        pt=12.6, color=MUTED_TEXT,
     )
 
-    # 5. Slide 9: Spacing between label and description
+    # 6. Slide 9: Spacing between label and description
     s9 = _find_slide_by_title(prs, "EmergingScore")
     s9.shapes[41].left = Inches(0.85)
     s9.shapes[41].width = Inches(2.25)
     s9.shapes[42].left = Inches(3.22)
     s9.shapes[42].width = Inches(9.25)
 
-    # 6. Slide 10: All 4 dataset splits
+    # 7. Slide 10: All 4 dataset splits
     s10 = _find_slide_by_title(prs, "Data Description")
     _clear_body_shapes(s10)
     _setup_content_chrome(s10, "Data Description", "Datasets and evaluation splits", 10)
@@ -356,21 +391,7 @@ def main():
         pt=13.5, color=MUTED_TEXT,
     )
 
-    # 7. Slide 11: Add software QA detail
-    s11 = _find_slide_by_title(prs, "Implementation Details")
-    for sh in s11.shapes:
-        if sh.has_text_frame and "Demo flow:" in sh.text_frame.text:
-            _set_text(
-                sh,
-                "Demo flow: choose dataset → run analysis → inspect rankings → audit factors & evidence   |   QA: snapshot isolation, rollback safety, 52 verified pytest tests.",
-                pt=13.2,
-                color=MUTED_TEXT,
-            )
-            sh.top = Inches(6.46)
-            sh.height = Inches(0.42)
-            break
-
-    # 8. Slide 12: Live Web Application Interface
+    # 8. Slide 11: Live Web Application Interface with tightly cropped readable panels
     ui_slide = _find_slide_by_title(prs, "Application Interface")
     if ui_slide is None:
         ui_slide = prs.slides.add_slide(prs.slide_layouts[1])
@@ -383,41 +404,50 @@ def main():
         ui_slide,
         "Application Interface",
         "Interactive dashboard & evidence investigation (Airline demo, N = 999)",
-        12,
+        11,
     )
-    img_w = 5.75
-    img_h = img_w / (1360.0 / 840.0)
-    y_img = 2.02
-    _add_rect(ui_slide, 0.78, y_img, img_w + 0.04, img_h + 0.04, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
-    ui_slide.shapes.add_picture(os.path.join(FIG_PREVIEW, "ui_overview.png"), Inches(0.80), Inches(y_img + 0.02), width=Inches(img_w), height=Inches(img_h))
+    ov_path = os.path.join(FIG_PREVIEW, "ui_overview_panel.png")
+    rc_path = os.path.join(FIG_PREVIEW, "ui_rootcause_panel.png")
+    with Image.open(ov_path) as im:
+        ow, oh = im.size
+    with Image.open(rc_path) as im:
+        rw, rh = im.size
+    img_w = 5.30
+    img_h = img_w * (oh / ow)
+    rc_h = img_w * (rh / rw)
+    y_img = 1.94
+    x_left, x_right = 1.05, 6.98
+    _add_rect(ui_slide, x_left - 0.02, y_img, img_w + 0.04, img_h + 0.04, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    ui_slide.shapes.add_picture(ov_path, Inches(x_left), Inches(y_img + 0.02), width=Inches(img_w), height=Inches(img_h))
 
-    _add_rect(ui_slide, 6.76, y_img, img_w + 0.04, img_h + 0.04, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
-    ui_slide.shapes.add_picture(os.path.join(FIG_PREVIEW, "ui_rootcause.png"), Inches(6.78), Inches(y_img + 0.02), width=Inches(img_w), height=Inches(img_h))
+    _add_rect(ui_slide, x_right - 0.02, y_img, img_w + 0.04, rc_h + 0.04, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    ui_slide.shapes.add_picture(rc_path, Inches(x_right), Inches(y_img + 0.02), width=Inches(img_w), height=Inches(rc_h))
 
+    cap_y = y_img + max(img_h, rc_h) + 0.12
     _add_textbox(
-        ui_slide, 0.80, y_img + img_h + 0.14, 5.75, 0.65,
-        "Overview Console: Sentiment distribution, top extracted aspects, 7-emotion spectrum, and entity breakdown.",
-        pt=13.5, bold=False, color=DARK_TEXT,
+        ui_slide, x_left, cap_y, img_w, 0.50,
+        "Overview Console: Sentiment split, top aspects, 7-emotion spectrum & entities.",
+        pt=12.6, bold=False, color=DARK_TEXT,
     )
     _add_textbox(
-        ui_slide, 6.78, y_img + img_h + 0.14, 5.75, 0.65,
-        "Root-Cause Investigation: Lift, PMI, BH-FDR candidate cards, NetworkX topology graph, and non-causal guardrail.",
-        pt=13.5, bold=False, color=DARK_TEXT,
+        ui_slide, x_right, cap_y, img_w, 0.50,
+        "Root-Cause Investigation: Lift, PMI, BH-FDR cards, NetworkX graph & guardrail.",
+        pt=12.6, bold=False, color=DARK_TEXT,
     )
     _add_textbox(
-        ui_slide, 0.80, 6.50, 11.75, 0.30,
-        "Supports Airline Twitter feedback and Synthetic SaaS cross-domain switching with real-time single-text triage.",
-        pt=13.2, color=MUTED_TEXT,
+        ui_slide, 0.80, 6.50, 11.75, 0.28,
+        "Supports Airline Twitter feedback and synthetic SaaS cross-domain switching with real-time single-text triage.",
+        pt=12.4, color=MUTED_TEXT,
     )
 
-    # 9. Slide 13: Results and Analysis — Single-line Sentiment Model title!
+    # 9. Slide 12: Results and Analysis — Honest Sentiment Breakdown + Exact Clustering Metric Space
     s_res = _find_slide_by_title(prs, "Results and Analysis")
     _clear_body_shapes(s_res)
     _setup_content_chrome(
         s_res,
         "Results and Analysis",
         "Clustering benchmark (N = 498, K = 6) and RoBERTa sentiment (N = 120)",
-        13,
+        12,
     )
     b = cb["baselines"]
     b1 = b["baseline_1_tfidf_kmeans"]
@@ -427,7 +457,7 @@ def main():
     _draw_styled_table(
         s_res,
         x=0.80,
-        top=1.98,
+        top=1.96,
         col_widths=[3.70, 1.90, 2.15, 1.85, 2.20],
         headers=["Representation", "Silhouette ↑", "Davies–Bouldin ↓", "Calinski–H ↑", "Topic diversity ↑"],
         rows=[
@@ -435,43 +465,43 @@ def main():
             ["SBERT + K-Means", f"{b2['silhouette_score']:.4f}", f"{b2['davies_bouldin_index']:.4f}", f"{b2['calinski_harabasz_index']:.2f}", f"{b2['topic_diversity']:.4f}"],
             ["SBERT + SVD-10 + K-Means", f"{bp['silhouette_score']:.4f}", f"{bp['davies_bouldin_index']:.4f}", f"{bp['calinski_harabasz_index']:.2f}", f"{bp['topic_diversity']:.4f}"],
         ],
-        header_h=0.46,
-        row_h=0.48,
-        hdr_pt=14.2,
-        cell_pt=14.0,
+        header_h=0.45,
+        row_h=0.46,
+        hdr_pt=14.0,
+        cell_pt=13.8,
     )
 
-    _add_textbox(s_res, 0.80, 4.02, 5.20, 0.38, "Sentiment Model (120 Labeled Airline Texts)", pt=15.0, bold=True, color=DARK_TEXT)
-    _add_rect(s_res, 0.80, 4.46, 5.15, 0.90, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
+    _add_textbox(s_res, 0.80, 3.94, 5.25, 0.36, "Sentiment Model (120 Labeled Airline Texts)", pt=14.8, bold=True, color=DARK_TEXT)
+    _add_rect(s_res, 0.80, 4.34, 5.24, 0.86, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
     _add_textbox(
-        s_res, 0.95, 4.56, 4.85, 0.70,
-        f"Accuracy: {se['accuracy']*100:.2f}%   |   Macro-F1: {se['macro_f1']:.4f}\n"
-        f"Negative recall: {se['class_metrics']['negative']['recall']*100:.2f}%   |   Errors: {se['inference_error_count']}/120",
-        pt=13.8, bold=False, color=DARK_TEXT,
+        s_res, 0.88, 4.44, 5.08, 0.68,
+        f"Accuracy: {se['accuracy']*100:.2f}% (100/120 correct)  |  Macro-F1: {se['macro_f1']:.4f}\n"
+        f"Incorrect classifications: {se['n_samples'] - 100}/120  |  Inference failures: {se['inference_error_count']}/120",
+        pt=12.0, bold=False, color=DARK_TEXT,
     )
     _add_textbox(
-        s_res, 0.80, 5.50, 5.15, 1.15,
-        "• SBERT+SVD-10 cuts clustering dims by 97.4% (384→10) while scoring higher Silhouette in the shared 384-D space.\n"
-        "• Absolute silhouette stays modest (continuous language manifolds); TF-IDF gives slightly higher topic diversity.",
-        pt=12.6, color=MUTED_TEXT,
+        s_res, 0.80, 5.42, 5.20, 1.24,
+        "• SBERT+SVD-10 cuts clustering dims by 97.4% (384→10). TF-IDF scores in TF-IDF space; SBERT runs share 384-D geometry.\n"
+        "• Absolute silhouette stays modest (continuous manifolds); TF-IDF gives higher topic diversity.",
+        pt=12.0, color=MUTED_TEXT,
     )
 
-    _add_rect(s_res, 6.18, 4.06, 3.30, 2.54, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
-    s_res.shapes.add_picture(os.path.join(FIG_PREVIEW, "svd_sweep.png"), Inches(6.23), Inches(4.22), width=Inches(3.20))
-    _add_textbox(s_res, 6.23, 6.32, 3.20, 0.25, "SVD dimensionality sweep", pt=10.5, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+    _add_rect(s_res, 6.20, 3.98, 3.28, 2.62, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    s_res.shapes.add_picture(os.path.join(FIG_PREVIEW, "svd_sweep.png"), Inches(6.25), Inches(4.14), width=Inches(3.18))
+    _add_textbox(s_res, 6.25, 6.32, 3.18, 0.25, "SVD dimensionality sweep", pt=10.5, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
 
-    _add_rect(s_res, 9.65, 4.06, 2.95, 2.54, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
-    s_res.shapes.add_picture(os.path.join(FIG_PREVIEW, "sentiment_cm.png"), Inches(9.75), Inches(4.10), width=Inches(2.75))
+    _add_rect(s_res, 9.65, 3.98, 2.95, 2.62, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    s_res.shapes.add_picture(os.path.join(FIG_PREVIEW, "sentiment_cm.png"), Inches(9.75), Inches(4.02), width=Inches(2.75))
     _add_textbox(s_res, 9.70, 6.32, 2.85, 0.25, "RoBERTa confusion matrix (N=120)", pt=10.5, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
 
-    # 10. Slide 14: Ablation Study (A0-A6) — Single-line card title!
+    # 10. Slide 13: Ablation Study (A0-A6)
     s_abl = _find_slide_by_title(prs, "Ablation Study")
     _clear_body_shapes(s_abl)
     _setup_content_chrome(
         s_abl,
         "Ablation Study (A0–A6)",
         "Empirical comparison — identical 498-record airline sample",
-        14,
+        13,
     )
     a0 = ea["configurations"]["A0_full_system"]
     _draw_styled_table(
@@ -511,14 +541,14 @@ def main():
         pt=12.8, color=MUTED_TEXT,
     )
 
-    # 11. Slide 15: Discussion and Limitations
+    # 11. Slide 14: Discussion and Limitations
     s_disc = _find_slide_by_title(prs, "Discussion and Limitations")
-    _set_text(s_disc.shapes[1], "15", pt=11.5, color=WHITE)
+    _set_footer_num(s_disc, 14)
 
-    # 12. Slide 16: References
+    # 12. Slide 15: References
     s_ref = _find_slide_by_title(prs, "References")
     _clear_body_shapes(s_ref)
-    _setup_content_chrome(s_ref, "References", "Research publications, models, dataset, and repository", 16)
+    _setup_content_chrome(s_ref, "References", "Research publications, models, dataset, and repository", 15)
     refs = [
         "[1] Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. EMNLP-IJCNLP.",
         "[2] Grootendorst, M. (2022). BERTopic: Neural topic modeling with a class-based TF-IDF procedure. arXiv:2203.05794.",
@@ -535,26 +565,30 @@ def main():
         ry += 0.58
 
     if added_new_ui:
-        _move_slide(prs, len(prs.slides) - 1, 11)
+        _move_slide(prs, len(prs.slides) - 1, 10)
+
+    # Enforce sequential footer numbering across all content slides 2..15
+    for idx in range(1, len(prs.slides)):
+        _set_footer_num(prs.slides[idx], idx + 1)
 
     notes_list = [
-        "Title Slide: Introduce Team 21 and VoiceMiner—an end-to-end NLP system combining semantic clustering, temporal trend analysis, statistical candidate-factor mining, and evidence-grounded stance auditing.",
+        "Title Slide: Introduce Team 21 (Tholeti Rishhav Sayyi, Utsav D, Busireddy Lakshmi Narasimha Reddy) and VoiceMiner—an NLP pipeline uniting semantic clustering, temporal trend analysis, statistical candidate-factor mining, and evidence-grounded stance auditing.",
         "Introduction: Highlight why keyword/sentiment dashboards fail—paraphrases scatter issues, static counts hide accelerating glitches, and sentiment alone cannot pinpoint candidate operational factors.",
         "Problem Statement: State the inputs (text, optional timestamps, source, metadata) and 4 outputs (clusters, emerging rankings, candidate factors, and supporting/uncertain evidence).",
         "Literature Summary: Clarify that we combine 4 peer-reviewed building blocks cleanly (SBERT embeddings, c-TF-IDF labels, Page CUSUM change detection, Benjamini-Hochberg FDR) rather than claiming BERTopic verbatim.",
         "Research Gap: Walk row-by-row through the 4 limitations solved and stress causal discipline: candidate associations, not verified causal proof.",
         "Objectives: Summarize the 6 measurable engineering and research objectives from traceable ingestion to web UI and ablation validation.",
-        "Architecture Flow: Explain the two branches clearly—Clusters, Aspects, and Trends feed EmergingScore ranking AND Fisher/BH-FDR factor mining in parallel, all published via atomic AnalysisSnapshot to FastAPI + SQLite + React.",
-        "Module-wise Methodology: Emphasize timestamp integrity—requires >=5 valid timestamps and >=50% coverage, otherwise sets TEMPORAL_UNAVAILABLE instead of fabricating dates.",
+        "Architecture Flow: Explain that upstream ingestion/clustering branches cleanly into Branch A (Temporal Analysis independent of sentiment + Sentiment/Volume -> EmergingScore) and Branch B (Aspects/Metadata -> Fisher/Lift/NPMI -> BH-FDR -> Candidate Factors -> Evidence Stance), both published via atomic AnalysisSnapshot to FastAPI/SQLite and React.",
+        "Methodology & Implementation: Walk through the 6 layers and highlight guardrails—temporal analysis requires >=5 valid timestamps and >=50% coverage (else TEMPORAL_UNAVAILABLE), atomic SQLite rollback, immutable snapshot isolation, and 52 defined automated pytest tests.",
         "EmergingScore Logic: Explain the 5 normalized signals (0.30 growth + 0.20 volume + 0.20 recentness + 0.20 negative sentiment + 0.10 coherence) and separate Sample Support counts from operational priority.",
-        "Data Description: Clarify roles—1,000-row (999 valid) airline sample powers live UI demos; deterministic first-500 prefix -> 498 valid items powers RQ1 & A0-A6; 120 labeled texts test RoBERTa; 500 synthetic SaaS entries show domain transfer.",
-        "Implementation Details: Highlight engineering rigor—immutable AnalysisSnapshot for concurrent read isolation, atomic SQLite rollback on DB failures, and 52 verified pytest functions.",
-        "Application Interface: Point to the live Overview Console (999 airline records, 7-emotion cosine anchors) and Root-Cause Investigation page (Lift/NPMI/BH-FDR, NetworkX graph, and non-causal guardrail banner).",
-        "Results & Analysis: Show Silhouette (+118.2% over TF-IDF) measured in shared 384-D SBERT space, SVD sweep justifying 10-D compression (97.4% coordinate reduction), and RoBERTa 83.33% accuracy / 0.7960 macro-F1 with zero inference errors.",
+        "Data Description: Clarify roles—1,000-row (999 valid) airline sample powers live UI demos; deterministic first-500 prefix -> 498 valid items powers RQ1 & A0-A6; 120 labeled texts test RoBERTa; 500 synthetic SaaS entries show cross-domain functionality (not external generalization).",
+        "Application Interface: Point to the cropped live Overview Console (999 airline records, 7-emotion cosine anchors) and Root-Cause Investigation page (Lift/NPMI/BH-FDR, NetworkX graph, and non-causal guardrail banner).",
+        "Results & Analysis: Clarify feature geometry—TF-IDF baseline metrics are computed in its 1,500-D TF-IDF feature space, whereas raw SBERT and SBERT+SVD-10 share the 384-D SBERT space. Also clarify RoBERTa sentiment reaches 83.33% accuracy (100/120 correct, 20/120 incorrect classifications) with 0/120 runtime inference failures.",
         "Ablation Study (A0-A6): Explain rank displacement (A1 shifts up to 2 spots; A3 shifts 1), FDR pruning (3->2 factors in A4), and the A5 chart showing 8 of 14 naive quotes abstained when checking candidate factor 'delay'.",
-        "Discussion & Limitations: Be transparent—small sample, A0 uses dataset sentiment labels, A5 has no human-labeled stance ground truth, and statistical co-occurrence requires human operational verification.",
+        "Discussion & Limitations: Be transparent—small sample, internal validity metrics are not incident accuracy, A0 uses dataset sentiment labels, A5 uses rule-based stance without human ground truth, synthetic SaaS is not external validation, and statistical co-occurrence is not causation.",
         "References: Acknowledge all foundational papers, the CardiffNLP sentiment model, Kaggle dataset, scikit-learn, and the reproducible GitHub repository.",
     ]
+    assert len(prs.slides) == 15, f"Expected 15 slides, found {len(prs.slides)}"
     for s_idx, note in enumerate(notes_list):
         _set_notes(prs.slides[s_idx], note)
 

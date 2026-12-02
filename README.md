@@ -9,7 +9,7 @@
 > **VoiceMiner** is an enterprise-grade, research-oriented Natural Language Processing (NLP) platform that analyzes heterogeneous customer-generated text to discover semantic issue clusters, track temporal velocity, detect emerging issues, and mine evidence-grounded candidate root causes.
 
 ### Project Presentation & Report
-- **PowerPoint Slide Deck (16 Slides):** [`Presentables/VoiceMiner_Presentation.pptx`](./Presentables/VoiceMiner_Presentation.pptx)
+- **PowerPoint Slide Deck (15 Slides):** [`Presentables/VoiceMiner_Presentation.pptx`](./Presentables/VoiceMiner_Presentation.pptx)
 - **IEEE 7-Page Report (PDF):** [`Presentables/VoiceMiner_IEEE_7_Page_Report_Revised.pdf`](./Presentables/VoiceMiner_IEEE_7_Page_Report_Revised.pdf)
 - **IEEE Report LaTeX Source & Figures:** [`Presentables/VoiceMiner_IEEE_7_Page_Report_Revised.tex`](./Presentables/VoiceMiner_IEEE_7_Page_Report_Revised.tex) and [`Presentables/figures/`](./Presentables/figures/) (regenerated via [`scripts/generate_report_figures.py`](./scripts/generate_report_figures.py))
 - **Slide Notes & Documentation:** [`docs/presentation.md`](./docs/presentation.md)

@@ -6,10 +6,10 @@
 
 ### Team Members
 - **Tholeti Rishhav Sayyi** (`BL.AI.U4AID24070`)
-- **Utsav D.** (`BL.AI.U4AID24071`)
+- **Utsav D** (`BL.AI.U4AID24071`)
 - **Busireddy Lakshmi Narasimha Reddy** (`BL.AI.U4AID24086`)
 
-- **Canonical Slide Deck (16 Slides):** [`Presentables/VoiceMiner_Presentation.pptx`](../Presentables/VoiceMiner_Presentation.pptx)
+- **Canonical Slide Deck (15 Slides):** [`Presentables/VoiceMiner_Presentation.pptx`](../Presentables/VoiceMiner_Presentation.pptx)
 - **IEEE 7-Page Report (PDF & LaTeX):** [`Presentables/VoiceMiner_IEEE_7_Page_Report_Revised.pdf`](../Presentables/VoiceMiner_IEEE_7_Page_Report_Revised.pdf) | [`Presentables/VoiceMiner_IEEE_7_Page_Report_Revised.tex`](../Presentables/VoiceMiner_IEEE_7_Page_Report_Revised.tex)
 
 ---
@@ -20,7 +20,7 @@
 - **Team No.:** 21
 - **Members:**
   - Tholeti Rishhav Sayyi — `BL.AI.U4AID24070`
-  - Utsav D. — `BL.AI.U4AID24071`
+  - Utsav D — `BL.AI.U4AID24071`
   - Busireddy Lakshmi Narasimha Reddy — `BL.AI.U4AID24086`
 
 ---
@@ -75,30 +75,26 @@
 
 ---
 
-## Slide 7: Proposed Methodology (Branched Architecture Flow)
-1. **Sources** (`Airline / SaaS / uploads`) $\rightarrow$ **2. Preprocess** (`Clean, dates, IDs`) $\rightarrow$ **3. Semantic NLP** (`SBERT 384-D embeddings`) $\rightarrow$ **4. Issue Discovery** (`SVD(10-D), K-Means, c-TF-IDF`)
-2. Parallel feature & trend branches from Preprocessing / Semantic NLP / Issue Discovery:
-   - **5a. Sentiment/Aspects** (`RoBERTa + aspects`)
-   - **5b. Temporal Trends** (`Z-score, EWMA, CUSUM, Bayes`)
-3. Joint prioritization & association branches:
-   - **6. Priority Ranking** (`Weighted EmergingScore`)
-   - **7. Factor Mining** (`Fisher, Lift, NPMI, BH-FDR`)
-4. **8. Evidence Audit** (`Factor-conditioned stance: Support / Contradict / Uncertain`) $\rightarrow$ **9. Backend & Research UI** (`FastAPI + atomic AnalysisSnapshot + SQLite + React dashboard`)
-- *Note:* Clusters, aspects, and temporal change-points jointly feed Ranking (6) and Candidate Factor Mining (7).
+## Slide 7: Proposed Methodology (Parallel Branch Architecture)
+Embedded figure: [`Presentables/figures/preview/architecture.png`](../Presentables/figures/preview/architecture.png)
+1. **Upstream Pipeline:** Feedback Sources (`Airline / SaaS / uploads`) $\rightarrow$ Data Ingestion (`Clean text, record IDs, timestamps, deduplication`) $\rightarrow$ Semantic NLP (`Sentence-BERT 384-D embeddings`) $\rightarrow$ Issue Discovery (`TruncatedSVD 10-D, K-Means, c-TF-IDF`) $\rightarrow$ Cluster Profiles (`Issue names, cluster IDs, coherence`).
+2. **Branch A — Emerging-Issue Prioritization:** Parallel `Temporal Analysis` (`Rolling Z-score, EWMA, CUSUM, Bayesian surge` computed strictly independently of sentiment) and `Sentiment & Volume` (`RoBERTa / labels, volume, coherence`) $\rightarrow$ `EmergingScore` $\rightarrow$ `Ranked Emerging Issues`.
+3. **Branch B — Candidate-Factor Investigation:** `Aspect & Metadata` (`Grammar/SBERT aspects, allowlisted metadata & entities`) $\rightarrow$ `Statistical Association` (`2x2 table, Fisher Exact Test, Lift, PMI/NPMI`) $\rightarrow$ `Benjamini–Hochberg FDR` ($\alpha = 0.05$) $\rightarrow$ `Candidate Factors` (`Non-causal + NetworkX graph`) $\rightarrow$ `Evidence Retrieval & Stance Audit` (`Supporting / Contradicting / Neutral / Uncertain`).
+4. **Serving:** Both branches publish an atomic read-only `AnalysisSnapshot` $\rightarrow$ `FastAPI + SQLite` $\rightarrow$ `React / TypeScript Dashboard`.
 
 ---
 
-## Slide 8: Module-wise Methodology
-| Module | Method used | Result produced |
+## Slide 8: Methodology & Implementation
+| Module / Layer | Method & Libraries | Output & Runtime Role |
 | :--- | :--- | :--- |
-| Data ingestion | CSV / JSON, validation, deduplication | Clean and traceable feedback records |
-| NLP processing | SBERT, RoBERTa, aspect extraction | Embeddings, sentiment, and aspects |
-| Issue discovery | TruncatedSVD, K-Means, c-TF-IDF | Cluster assignments and topic names |
-| Temporal detection | Prior-only time windows, EWMA, CUSUM | Trend / surge indicators |
-| Priority ranking | Weighted EmergingScore | Ranked issues and priority levels |
-| Evidence assessment | Fisher, BH-FDR, Lift / NPMI, stance | Candidate factors and audited quotes |
+| Ingestion & Preprocess | Python, pandas; CSV/JSON/XLS validation, dedup | Cleaned feedback, IDs & preserved timestamps |
+| Semantic NLP & Aspects | Sentence-BERT (384-D), RoBERTa, anchor/rules | Embeddings, 3-class sentiment & aspects |
+| Issue Clustering | scikit-learn TruncatedSVD (10-D), K-Means, c-TF-IDF | Cluster profiles, labels & empirical coherence |
+| Branch A: Temporal & Score | Prior-only Z-score, EWMA, CUSUM, Bayes; Ranker | Growth trends & weighted EmergingScore |
+| Branch B: Factor & Stance | SciPy Fisher test, Lift/NPMI, BH-FDR, NetworkX | Screened factors & hypothesis-checked stance |
+| Serving & Research UI | FastAPI, SQLAlchemy, SQLite; React, TypeScript | Atomic `AnalysisSnapshot`, rollback & dashboard |
 
-- *Guardrail:* Timestamp gaps are reported (`>= 5` valid timestamps and `>= 50%` coverage required); missing dates are never replaced with invented current dates.
+- **Safeguards:** Requires $\ge 5$ valid timestamps & $\ge 50\%$ coverage (else `TEMPORAL_UNAVAILABLE`) | Atomic SQLite rollback | 52 defined automated `pytest` tests.
 
 ---
 
@@ -130,30 +126,16 @@ $$\text{Score} = 0.30\,\text{Growth} + 0.20\,\text{Volume} + 0.20\,\text{Recentn
 
 ---
 
-## Slide 11: Implementation Details
-| Layer | Libraries / framework | Responsibility |
-| :--- | :--- | :--- |
-| Data processing | Python, pandas, NumPy | Validation, cleaning, feature alignment |
-| NLP and clustering | Transformers, Sentence-Transformers, scikit-learn | Inference and semantic issue discovery |
-| Statistical analysis | SciPy, NetworkX | Trend scoring, FDR, association graph |
-| Backend and storage | FastAPI, SQLAlchemy, SQLite | API endpoints and persistent findings |
-| Frontend | React, TypeScript, Vite | Interactive issue, evidence, and evaluation pages |
-
-- **Demo flow:** Choose dataset $\rightarrow$ run analysis $\rightarrow$ inspect rankings $\rightarrow$ audit factors & evidence.
-- **QA:** Immutable `AnalysisSnapshot` isolation, atomic SQLite rollback safety, 52 verified `pytest` tests.
-
----
-
-## Slide 12: Application Interface
+## Slide 11: Application Interface
 - **Interactive dashboard & evidence investigation (Airline demo, N = 999):**
-  - **Overview Console (`ui_overview.png`):** Sentiment distribution, top extracted aspects, 7-emotion spectrum, and entity breakdown.
-  - **Root-Cause Investigation (`ui_rootcause.png`):** Lift, PMI, BH-FDR candidate cards, NetworkX topology graph, and non-causal guardrail.
-- Supports Airline Twitter feedback and Synthetic SaaS cross-domain switching with real-time single-text triage.
+  - **Overview Console (`ui_overview_panel.png`):** Sentiment split, top extracted aspects, 7-emotion spectrum, and entities.
+  - **Root-Cause Investigation (`ui_rootcause_panel.png`):** Lift, PMI, BH-FDR candidate cards, NetworkX graph, and non-causal guardrail.
+- Supports Airline Twitter feedback and synthetic SaaS cross-domain switching with real-time single-text triage.
 
 ---
 
-## Slide 13: Results and Analysis
-### Clustering Benchmark ($N = 498, K = 6$, evaluated in shared 384-D space)
+## Slide 12: Results and Analysis
+### Clustering Benchmark ($N = 498, K = 6$)
 | Representation | Silhouette ↑ | Davies–Bouldin ↓ | Calinski–H ↑ | Topic diversity ↑ |
 | :--- | :--- | :--- | :--- | :--- |
 | TF-IDF + K-Means | 0.0176 | 6.3747 | 4.56 | 0.7500 |
@@ -161,13 +143,13 @@ $$\text{Score} = 0.30\,\text{Growth} + 0.20\,\text{Volume} + 0.20\,\text{Recentn
 | SBERT + SVD-10 + K-Means | 0.0384 | 3.8153 | 15.37 | 0.7292 |
 
 ### RoBERTa Sentiment Model (120 Labeled Airline Texts)
-- **Accuracy:** 83.33% | **Macro-F1:** 0.7960 | **Negative Recall:** 86.49% | **Errors:** 0/120
-- Embedded visuals: `svd_sweep` chart and `sentiment_cm` ($3\times3$ confusion matrix).
-- *Notes:* SBERT+SVD-10 cuts clustering dimensions by 97.4% ($384 \rightarrow 10$) while scoring higher Silhouette in the shared 384-D space; absolute silhouette stays modest on continuous language manifolds, and TF-IDF gives slightly higher topic diversity.
+- **Accuracy:** 83.33% (100/120 correct) | **Macro-F1:** 0.7960 | **Incorrect classifications:** 20/120 | **Inference failures:** 0/120
+- Embedded visuals: `svd_sweep.png` and `sentiment_cm.png` ($3\times 3$ confusion matrix).
+- *Geometry & interpretation notes:* SBERT+SVD-10 cuts clustering dimensions by 97.4% ($384 \rightarrow 10$). TF-IDF baseline metrics are computed in its 1,500-D TF-IDF feature space, whereas raw SBERT and SBERT+SVD-10 share the 384-D SBERT geometry; absolute silhouette scores remain modest on continuous language manifolds, and TF-IDF yields slightly higher topic diversity.
 
 ---
 
-## Slide 14: Ablation Study (A0–A6)
+## Slide 13: Ablation Study (A0–A6)
 | Config | Change tested | Measured observation |
 | :--- | :--- | :--- |
 | A0 — Reference | Full pipeline (dataset labels) | Sil. 0.0384; DB 3.8153; top 0.7195 |
@@ -183,7 +165,7 @@ $$\text{Score} = 0.30\,\text{Growth} + 0.20\,\text{Volume} + 0.20\,\text{Recentn
 
 ---
 
-## Slide 15: Discussion and Limitations
+## Slide 14: Discussion and Limitations
 ### Interpretation of observed results
 - The combined representation gives a small absolute improvement in clustering separation.
 - Temporal and sentiment features affect issue rankings, as shown by A1 and A3.
@@ -196,7 +178,7 @@ $$\text{Score} = 0.30\,\text{Growth} + 0.20\,\text{Volume} + 0.20\,\text{Recentn
 
 ---
 
-## Slide 16: References
+## Slide 15: References
 1. Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. *EMNLP-IJCNLP*.
 2. Grootendorst, M. (2022). BERTopic: Neural topic modeling with a class-based TF-IDF procedure. *arXiv:2203.05794*.
 3. Page, E. S. (1954). Continuous Inspection Schemes. *Biometrika*, 41(1/2), 100–115.
