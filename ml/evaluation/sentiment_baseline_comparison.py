@@ -220,6 +220,7 @@ def train_and_tune_logreg_baseline(
     vocab_size = len(best_pipe.named_steps["tfidf"].vocabulary_)
     return {
         "pipeline": best_pipe,
+        "cv_folds": int(cv_folds),
         "best_params": {
             "ngram_range": list(best_cfg["ngram_range"]),
             "C": best_cfg["C"],
@@ -227,6 +228,7 @@ def train_and_tune_logreg_baseline(
             "min_df": min_df,
             "max_features": 20000,
             "sublinear_tf": True,
+            "cv_folds": int(cv_folds),
         },
         "best_cv_macro_f1": round(best_cv_f1, 4),
         "cv_trials": cv_records,
@@ -284,13 +286,22 @@ def evaluate_roberta_with_cache(
                 done = min(start + batch_size, len(missing_positions))
                 logger.info("  RoBERTa progress: %d / %d", done, len(missing_positions))
 
-    inference_runtime = round(time.perf_counter() - t0, 3)
+    elapsed = round(time.perf_counter() - t0, 3)
     records = [cached[tid] for tid in id_strs]
+    n_total = len(test_texts)
+    n_missed = len(missing_positions)
+    n_cached = n_total - n_missed
+    is_fresh = n_missed == n_total and n_total > 0
+    cache_status = "fresh" if is_fresh else ("cached_replay" if n_missed == 0 else "partial_cache")
     return {
         "predictions": records,
-        "inference_runtime_seconds": inference_runtime,
-        "used_cache_count": len(test_texts) - len(missing_positions),
-        "newly_inferred_count": len(missing_positions),
+        "inference_runtime_seconds": elapsed if is_fresh else None,
+        "cache_replay_runtime_seconds": elapsed if not is_fresh else 0.0,
+        "fresh_inference_measured": is_fresh,
+        "is_cached_replay": n_missed == 0,
+        "cache_status": cache_status,
+        "used_cache_count": n_cached,
+        "newly_inferred_count": n_missed,
     }
 
 
@@ -478,3 +489,138 @@ def extract_representative_errors(
                 seen_ids.add(r["tweet_id"])
 
     return pd.DataFrame(selected).reset_index(drop=True)
+
+
+def compute_paired_model_comparison(
+    y_true: Sequence[str],
+    preds_model_a: Sequence[str],
+    preds_model_b: Sequence[str],
+    model_a_name: str = "twitter_roberta_pretrained",
+    model_b_name: str = "tfidf_logistic_regression",
+    labels: Sequence[str] = SENTIMENT_CLASSES,
+    n_bootstrap: int = 5000,
+    random_seed: int = 42,
+    alpha: float = 0.05,
+) -> Dict[str, Any]:
+    """
+    Performs rigorous paired statistical comparison between two classifiers evaluated on
+    the exact same held-out records:
+    1. Paired bootstrap 95% confidence intervals (identical sampled indices for both models)
+       for Delta Accuracy and Delta Macro-F1 (Model A - Model B).
+    2. Exact two-sided McNemar binomial test and continuity-corrected chi-square test on
+       the 2x2 paired correctness contingency table.
+    """
+    from scipy.stats import binomtest, chi2
+
+    yt = np.array([str(y).lower().strip() for y in y_true])
+    ya = np.array([str(y).lower().strip() for y in preds_model_a])
+    yb = np.array([str(y).lower().strip() for y in preds_model_b])
+
+    n = len(yt)
+    if len(ya) != n or len(yb) != n:
+        raise ValueError("All prediction sequences must have identical length to y_true.")
+    if n == 0:
+        raise ValueError("Cannot compute paired comparison on empty population.")
+
+    correct_a = (ya == yt)
+    correct_b = (yb == yt)
+
+    n11 = int(np.sum(correct_a & correct_b))
+    n10 = int(np.sum((~correct_a) & correct_b))   # Model B (LogReg) correct, Model A (RoBERTa) wrong
+    n01 = int(np.sum(correct_a & (~correct_b)))   # Model A (RoBERTa) correct, Model B (LogReg) wrong
+    n00 = int(np.sum((~correct_a) & (~correct_b)))
+    assert n11 + n10 + n01 + n00 == n
+
+    acc_a = float(np.mean(correct_a))
+    acc_b = float(np.mean(correct_b))
+    delta_acc_obs = acc_a - acc_b
+
+    macro_f1_a = float(f1_score(yt, ya, labels=list(labels), average="macro", zero_division=0))
+    macro_f1_b = float(f1_score(yt, yb, labels=list(labels), average="macro", zero_division=0))
+    delta_f1_obs = macro_f1_a - macro_f1_b
+
+    rng = np.random.default_rng(random_seed)
+    boot_delta_acc = np.empty(n_bootstrap, dtype=np.float64)
+    boot_delta_f1 = np.empty(n_bootstrap, dtype=np.float64)
+
+    for b_idx in range(n_bootstrap):
+        sample_idx = rng.integers(0, n, size=n)
+        yt_s = yt[sample_idx]
+        ya_s = ya[sample_idx]
+        yb_s = yb[sample_idx]
+
+        boot_delta_acc[b_idx] = float(np.mean(ya_s == yt_s) - np.mean(yb_s == yt_s))
+        f1_a_s = float(f1_score(yt_s, ya_s, labels=list(labels), average="macro", zero_division=0))
+        f1_b_s = float(f1_score(yt_s, yb_s, labels=list(labels), average="macro", zero_division=0))
+        boot_delta_f1[b_idx] = f1_a_s - f1_b_s
+
+    acc_ci = [
+        round(float(np.percentile(boot_delta_acc, 2.5)), 4),
+        round(float(np.percentile(boot_delta_acc, 97.5)), 4),
+    ]
+    f1_ci = [
+        round(float(np.percentile(boot_delta_f1, 2.5)), 4),
+        round(float(np.percentile(boot_delta_f1, 97.5)), 4),
+    ]
+
+    acc_includes_zero = bool(acc_ci[0] <= 0.0 <= acc_ci[1])
+    f1_includes_zero = bool(f1_ci[0] <= 0.0 <= f1_ci[1])
+
+    n_discordant = n10 + n01
+    if n_discordant > 0:
+        exact_res = binomtest(k=min(n10, n01), n=n_discordant, p=0.5, alternative="two-sided")
+        exact_p = float(exact_res.pvalue)
+        chi2_cc = float((abs(n10 - n01) - 1.0) ** 2 / n_discordant) if abs(n10 - n01) >= 1 else 0.0
+        chi2_p = float(chi2.sf(chi2_cc, df=1))
+    else:
+        exact_p = 1.0
+        chi2_cc = 0.0
+        chi2_p = 1.0
+
+    return {
+        "n_evaluated": n,
+        "model_a": model_a_name,
+        "model_b": model_b_name,
+        "random_seed": int(random_seed),
+        "n_bootstrap": int(n_bootstrap),
+        "alpha": float(alpha),
+        "point_estimates": {
+            "accuracy_model_a": round(acc_a, 4),
+            "accuracy_model_b": round(acc_b, 4),
+            "delta_accuracy_a_minus_b": round(delta_acc_obs, 4),
+            "macro_f1_model_a": round(macro_f1_a, 4),
+            "macro_f1_model_b": round(macro_f1_b, 4),
+            "delta_macro_f1_a_minus_b": round(delta_f1_obs, 4),
+        },
+        "paired_bootstrap": {
+            "delta_accuracy": {
+                "observed_diff": round(delta_acc_obs, 4),
+                "ci_95": acc_ci,
+                "includes_zero": acc_includes_zero,
+                "statistically_significant_at_alpha": not acc_includes_zero,
+            },
+            "delta_macro_f1": {
+                "observed_diff": round(delta_f1_obs, 4),
+                "ci_95": f1_ci,
+                "includes_zero": f1_includes_zero,
+                "statistically_significant_at_alpha": not f1_includes_zero,
+            },
+        },
+        "mcnemar_test": {
+            "contingency_2x2": {
+                "both_correct": n11,
+                "model_b_only_correct_logreg_only": n10,
+                "model_a_only_correct_roberta_only": n01,
+                "both_wrong": n00,
+                "total": n11 + n10 + n01 + n00,
+            },
+            "discordant_pairs": n_discordant,
+            "net_correct_gain_a_over_b": n01 - n10,
+            "exact_binomial_p_value": exact_p,
+            "exact_binomial_p_value_formatted": f"{exact_p:.6e}",
+            "continuity_corrected_chi2": round(chi2_cc, 4),
+            "continuity_corrected_p_value": chi2_p,
+            "continuity_corrected_p_value_formatted": f"{chi2_p:.6e}",
+            "significant_at_alpha": bool(exact_p < alpha),
+        },
+    }

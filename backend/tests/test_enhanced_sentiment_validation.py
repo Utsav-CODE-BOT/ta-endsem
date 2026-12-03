@@ -15,6 +15,7 @@ from ml.evaluation.sentiment_baseline_comparison import (
     train_and_tune_logreg_baseline,
     evaluate_roberta_with_cache,
     compute_classification_metrics,
+    compute_paired_model_comparison,
 )
 
 
@@ -122,3 +123,73 @@ def test_roberta_cache_and_identical_population_alignment(tmp_path):
     assert m["successful_inferences"] == 2
     assert m["failed_inferences"] == 1
     assert m["valid_indices"] == [0, 2]
+    # Cached replay must NEVER masquerade as fresh inference runtime
+    assert run1["fresh_inference_measured"] is True
+    assert run1["inference_runtime_seconds"] is not None
+    assert run2["is_cached_replay"] is True
+    assert run2["fresh_inference_measured"] is False
+    assert run2["inference_runtime_seconds"] is None
+
+
+def test_paired_bootstrap_identical_indices_and_mcnemar_exact_table():
+    # Construct paired predictions where Model A gets item 1 right and item 2 wrong vs Model B
+    # If paired bootstrap sampled independently, delta variance would diverge, whereas on identical
+    # predictions (zero discordant pairs) paired delta CI must collapse strictly to [0.0, 0.0]!
+    y_true = ["negative", "neutral", "positive", "negative", "neutral", "positive"] * 10
+    preds_same_a = list(y_true)
+    preds_same_b = list(y_true)
+    res_same = compute_paired_model_comparison(
+        y_true=y_true,
+        preds_model_a=preds_same_a,
+        preds_model_b=preds_same_b,
+        n_bootstrap=200,
+        random_seed=42,
+    )
+    assert res_same["paired_bootstrap"]["delta_accuracy"]["ci_95"] == [0.0, 0.0]
+    assert res_same["paired_bootstrap"]["delta_macro_f1"]["ci_95"] == [0.0, 0.0]
+    assert res_same["mcnemar_test"]["discordant_pairs"] == 0
+
+    # Now test nontrivial discordant counts & sum invariant & fixed-seed determinism
+    preds_a = list(y_true)
+    preds_b = list(y_true)
+    preds_a[0] = "neutral"   # B only correct (n10 = 1)
+    preds_b[1] = "negative"  # A only correct (n01 = 3)
+    preds_b[2] = "negative"
+    preds_b[3] = "positive"
+    preds_a[4] = "negative"  # both wrong on index 4 (n00 = 1)
+    preds_b[4] = "positive"
+
+    r1 = compute_paired_model_comparison(y_true, preds_a, preds_b, n_bootstrap=300, random_seed=42)
+    r2 = compute_paired_model_comparison(y_true, preds_a, preds_b, n_bootstrap=300, random_seed=42)
+    assert r1 == r2  # Fixed seed deterministic
+
+    cm2 = r1["mcnemar_test"]["contingency_2x2"]
+    assert cm2["both_correct"] == 55
+    assert cm2["model_b_only_correct_logreg_only"] == 1
+    assert cm2["model_a_only_correct_roberta_only"] == 3
+    assert cm2["both_wrong"] == 1
+    assert cm2["both_correct"] + cm2["model_b_only_correct_logreg_only"] + cm2["model_a_only_correct_roberta_only"] + cm2["both_wrong"] == len(y_true)
+
+
+def test_logreg_cv_folds_metadata_and_historical_artifacts_preserved():
+    import json
+    train_texts = [
+        "delayed baggage lost airport awful",
+        "great smooth flight pleasant staff",
+        "gate update check departure time",
+    ] * 8
+    train_labels = ["negative", "positive", "neutral"] * 8
+    bundle = train_and_tune_logreg_baseline(train_texts, train_labels, random_seed=42, cv_folds=3, min_df=1)
+    assert bundle["cv_folds"] == 3
+    assert bundle["best_params"]["cv_folds"] == 3
+
+    # Historical artifacts must preserve exact original counts/keys
+    with open("experiments/clustering_benchmark.json", "r", encoding="utf-8") as f:
+        cb = json.load(f)
+    assert cb["post_filtering_sample_size"] == 498
+    with open("experiments/sentiment_evaluation.json", "r", encoding="utf-8") as f:
+        se = json.load(f)
+    assert se["n_samples"] == 120
+    with open("experiments/ablation/empirical_ablation_results.json", "r", encoding="utf-8") as f:
+        ea = json.load(f)
+    assert ea["post_filtering_sample_size"] == 498

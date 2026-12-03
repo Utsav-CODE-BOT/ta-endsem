@@ -10,8 +10,10 @@ Investigates:
 
 import os
 import time
+import json
 import hashlib
 import logging
+from datetime import datetime, timezone
 from typing import Dict, List, Optional, Sequence, Tuple, Any
 import numpy as np
 import pandas as pd
@@ -30,43 +32,141 @@ from ml.preprocessing.text_cleaner import TextPreprocessor
 logger = logging.getLogger(__name__)
 
 
+def get_embedding_cache_signature(
+    model_name: str,
+    texts: Sequence[str],
+    preprocessing_signature: str = "TextPreprocessor(min_words=3,clean)",
+    embedding_config: Optional[Dict[str, Any]] = None,
+    model_revision: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Computes a deterministic cryptographic SHA-256 dataset & model signature across all
+    ordered cleaned input texts (not merely boundary IDs), preprocessing version,
+    embedding configuration, and model identifier.
+    """
+    cfg = embedding_config if embedding_config is not None else {"normalize_embeddings": True}
+    cfg_json = json.dumps(cfg, sort_keys=True, separators=(",", ":"))
+    rev_str = str(model_revision) if model_revision else "unspecified"
+
+    text_hasher = hashlib.sha256()
+    text_hasher.update(f"count={len(texts)}|prep={preprocessing_signature}\n".encode("utf-8"))
+    for idx, txt in enumerate(texts):
+        line = f"{idx}:{txt}\n".encode("utf-8")
+        text_hasher.update(line)
+    dataset_hash = text_hasher.hexdigest()
+
+    composite_payload = json.dumps(
+        {
+            "model_name": str(model_name),
+            "model_revision": rev_str,
+            "dataset_hash": dataset_hash,
+            "record_count": int(len(texts)),
+            "preprocessing_signature": str(preprocessing_signature),
+            "embedding_config": json.loads(cfg_json),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    signature_hash = hashlib.sha256(composite_payload.encode("utf-8")).hexdigest()
+
+    return {
+        "model_name": str(model_name),
+        "model_revision": rev_str,
+        "dataset_hash": dataset_hash,
+        "record_count": int(len(texts)),
+        "preprocessing_signature": str(preprocessing_signature),
+        "embedding_config": cfg_json,
+        "signature": signature_hash,
+    }
+
+
 def encode_with_matrix_cache(
     embedder,
     texts: List[str],
     cache_path: str,
-    dataset_signature: str,
+    dataset_signature: str = "",
     batch_size: int = 64,
+    preprocessing_signature: str = "TextPreprocessor(min_words=3,clean)",
+    embedding_config: Optional[Dict[str, Any]] = None,
 ) -> Tuple[np.ndarray, bool]:
     """
-    Encodes texts into normalized 384-D SBERT vectors, caching the dense matrix on disk
-    keyed by dataset provenance signature and model name so repeated K/seed sweeps avoid
-    re-running transformer inference.
+    Encodes texts into dense normalized SBERT vectors, caching the matrix with full SHA-256
+    dataset, preprocessing, and model provenance metadata. Recomputes automatically whenever
+    any intermediate text, model identifier, or preprocessing signature changes.
     """
-    model_name = getattr(embedder, "model_name", "all-MiniLM-L6-v2")
-    sig_hash = hashlib.sha256(f"{model_name}:{dataset_signature}:{len(texts)}".encode("utf-8")).hexdigest()[:16]
+    model_name = str(getattr(embedder, "model_name", "all-MiniLM-L6-v2"))
+    model_revision = getattr(embedder, "model_revision", None)
+    expected_dim = getattr(embedder, "embedding_dim", None)
+    cfg = dict(embedding_config) if embedding_config is not None else {
+        "batch_size_default": 64,
+        "normalize_embeddings": True,
+    }
+    prov = get_embedding_cache_signature(
+        model_name=model_name,
+        texts=texts,
+        preprocessing_signature=preprocessing_signature,
+        embedding_config=cfg,
+        model_revision=model_revision,
+    )
 
     if os.path.exists(cache_path):
         try:
-            loaded = np.load(cache_path, allow_pickle=False)
-            if (
-                "embeddings" in loaded
-                and "signature" in loaded
-                and str(loaded["signature"]) == sig_hash
-                and loaded["embeddings"].shape[0] == len(texts)
-            ):
-                logger.info("Loaded cached SBERT matrix from %s (%d x %d).", cache_path, *loaded["embeddings"].shape)
-                return loaded["embeddings"].astype(np.float32), True
+            with np.load(cache_path, allow_pickle=False) as loaded:
+                required_keys = {
+                    "embeddings",
+                    "signature",
+                    "dataset_hash",
+                    "model_name",
+                    "record_count",
+                    "embedding_dimension",
+                    "preprocessing_signature",
+                }
+                if required_keys.issubset(set(loaded.files)):
+                    emb_cached = loaded["embeddings"]
+                    sig_ok = str(loaded["signature"]) == prov["signature"]
+                    dhash_ok = str(loaded["dataset_hash"]) == prov["dataset_hash"]
+                    model_ok = str(loaded["model_name"]) == prov["model_name"]
+                    prep_ok = str(loaded["preprocessing_signature"]) == prov["preprocessing_signature"]
+                    cnt_ok = int(loaded["record_count"]) == len(texts)
+                    dim_meta = int(loaded["embedding_dimension"])
+                    shape_ok = (
+                        emb_cached.ndim == 2
+                        and emb_cached.shape[0] == len(texts)
+                        and emb_cached.shape[1] == dim_meta
+                        and (expected_dim is None or dim_meta == int(expected_dim))
+                    )
+                    if sig_ok and dhash_ok and model_ok and prep_ok and cnt_ok and shape_ok:
+                        logger.info("Loaded verified SBERT matrix cache from %s (%d x %d).", cache_path, *emb_cached.shape)
+                        return emb_cached.astype(np.float32), True
+                    logger.info("Cache provenance mismatch for %s; recomputing embeddings.", cache_path)
+                else:
+                    logger.info("Legacy cache format missing provenance metadata at %s; recomputing embeddings.", cache_path)
         except Exception as e:
             logger.warning("Failed to load matrix cache %s (%s); recomputing embeddings.", cache_path, e)
 
     os.makedirs(os.path.dirname(cache_path), exist_ok=True)
     embeddings = embedder.encode(texts, batch_size=batch_size, show_progress_bar=False, use_cache=False)
     embeddings = np.asarray(embeddings, dtype=np.float32)
+    emb_dim = int(embeddings.shape[1]) if embeddings.ndim == 2 else 0
+    created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     tmp_path = cache_path + ".tmp.npz"
-    np.savez_compressed(tmp_path, embeddings=embeddings, signature=np.array(sig_hash))
+    np.savez_compressed(
+        tmp_path,
+        embeddings=embeddings,
+        signature=np.array(prov["signature"]),
+        dataset_hash=np.array(prov["dataset_hash"]),
+        model_name=np.array(prov["model_name"]),
+        model_revision=np.array(prov["model_revision"]),
+        record_count=np.array(prov["record_count"], dtype=np.int64),
+        embedding_dimension=np.array(emb_dim, dtype=np.int64),
+        preprocessing_signature=np.array(prov["preprocessing_signature"]),
+        embedding_config=np.array(prov["embedding_config"]),
+        dataset_label=np.array(str(dataset_signature)),
+        creation_timestamp=np.array(created_at),
+    )
     os.replace(tmp_path, cache_path)
-    logger.info("Saved consolidated SBERT matrix cache to %s.", cache_path)
+    logger.info("Saved verified SBERT matrix cache with SHA-256 provenance to %s.", cache_path)
     return embeddings, False
 
 

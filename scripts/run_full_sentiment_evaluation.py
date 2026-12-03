@@ -203,11 +203,16 @@ def main():
     lr_metrics = compute_classification_metrics(y_true_aligned, lr_preds_aligned, statuses=None, random_seed=42)
     lr_metrics["inference_runtime_seconds"] = lr_infer_sec
     lr_metrics["train_tune_runtime_seconds"] = lr_bundle["train_tune_runtime_seconds"]
+    lr_metrics["cv_folds"] = lr_bundle["cv_folds"]
     lr_metrics["best_params"] = lr_bundle["best_params"]
     lr_metrics["best_cv_macro_f1"] = lr_bundle["best_cv_macro_f1"]
     lr_metrics["vocab_size"] = lr_bundle["vocab_size"]
 
     rb_metrics["inference_runtime_seconds"] = rb_run["inference_runtime_seconds"]
+    rb_metrics["cache_replay_runtime_seconds"] = rb_run["cache_replay_runtime_seconds"]
+    rb_metrics["fresh_inference_measured"] = rb_run["fresh_inference_measured"]
+    rb_metrics["is_cached_replay"] = rb_run["is_cached_replay"]
+    rb_metrics["cache_status"] = rb_run["cache_status"]
     rb_metrics["newly_inferred_count"] = rb_run["newly_inferred_count"]
     rb_metrics["used_cache_count"] = rb_run["used_cache_count"]
 
@@ -250,6 +255,7 @@ def main():
 
     reports = {
         "tfidf_logistic_regression": {
+            "cv_folds": lr_bundle["cv_folds"],
             "best_params": lr_bundle["best_params"],
             "cv_trials": lr_bundle["cv_trials"],
             "class_metrics": lr_metrics["class_metrics"],

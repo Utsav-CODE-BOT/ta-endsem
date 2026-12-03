@@ -347,7 +347,7 @@ def main():
     _add_textbox(
         s8, 0.80, end_y8 + 0.16, 11.75, 0.50,
         "Safeguards: Requires ≥5 valid timestamps & ≥50% coverage (else TEMPORAL_UNAVAILABLE)  |  "
-        "Atomic SQLite rollback  |  52 defined automated pytest tests.",
+        "Atomic SQLite rollback  |  66 passing automated pytest tests.",
         pt=12.6, color=MUTED_TEXT,
     )
 
@@ -358,37 +358,37 @@ def main():
     s9.shapes[42].left = Inches(3.22)
     s9.shapes[42].width = Inches(9.25)
 
-    # 7. Slide 10: All 4 dataset splits
+    # 7. Slide 10: Dataset roles and expanded held-out splits
     s10 = _find_slide_by_title(prs, "Data Description")
     _clear_body_shapes(s10)
-    _setup_content_chrome(s10, "Data Description", "Datasets and evaluation splits", 10)
+    _setup_content_chrome(s10, "Data Description", "Datasets, deduplication & held-out evaluation splits (Airline corpus = 14,640 raw)", 10)
     end_y = _draw_styled_table(
         s10,
         x=0.82,
-        top=2.00,
-        col_widths=[3.65, 2.85, 5.14],
-        headers=["Dataset", "Records used", "Purpose"],
+        top=1.96,
+        col_widths=[3.45, 3.85, 4.34],
+        headers=["Dataset / Split", "Records Used", "Research Role"],
         rows=[
-            ["Airline application sample", "1,000 raw (999 valid)", "Interactive dashboard & live demo"],
-            ["Airline evaluated slice", "500 inspected; 498 valid", "Clustering and empirical A0–A6 ablations"],
-            ["Airline sentiment labels", "120 labeled comments", "RoBERTa sentiment evaluation"],
-            ["Synthetic SaaS / e-commerce", "500 generated entries", "Cross-domain application demonstration"],
+            ["Airline UI demo / legacy slice", "999 valid demo  |  498 ablation", "Interactive UI demo & historical A0–A6"],
+            ["External clustering split (9 classes)", "7,896 clean (6,316 train / 1,580 eval)", "K=4–12 sweep, NMI/ARI & 3-seed stability"],
+            ["Full sentiment split (3 classes)", "14,132 clean (11,305 train / 2,827 eval)", "LogReg (3-fold CV) vs. RoBERTa + paired tests"],
+            ["Legacy sentiment  |  Synthetic SaaS", "120 labeled  |  500 synthetic", "Prior baseline  |  Cross-domain UI demo"],
         ],
-        header_h=0.50,
-        row_h=0.72,
-        hdr_pt=15.5,
-        cell_pt=14.8,
+        header_h=0.46,
+        row_h=0.66,
+        hdr_pt=14.2,
+        cell_pt=12.8,
     )
-    _add_textbox(s10, 0.85, end_y + 0.25, 1.95, 0.40, "Typical fields", pt=16.5, bold=True, color=DARK_TEXT)
+    _add_textbox(s10, 0.85, end_y + 0.22, 1.95, 0.38, "Typical fields", pt=15.5, bold=True, color=DARK_TEXT)
     _add_textbox(
-        s10, 2.95, end_y + 0.23, 9.50, 0.62,
-        "Feedback text • record ID • timestamp (when available) • source • sentiment label / rating • domain metadata",
-        pt=15.5, color=DARK_TEXT,
+        s10, 2.95, end_y + 0.20, 9.50, 0.58,
+        "Feedback text • record ID • timestamp (when available) • sentiment label / negativereason (eval-only)",
+        pt=14.4, color=DARK_TEXT,
     )
     _add_textbox(
-        s10, 0.85, 6.48, 11.60, 0.30,
-        "Benchmark sampling: deterministic first 500 rows; 2 records filtered during preprocessing.",
-        pt=13.5, color=MUTED_TEXT,
+        s10, 0.85, 6.46, 11.60, 0.30,
+        "Leakage control: Exact tweet_id & normalized-text deduplication prior to stratified 80/20 splits (seed 42); negativereason never enters clustering.",
+        pt=12.8, color=MUTED_TEXT,
     )
 
     # 8. Slide 11: Live Web Application Interface with tightly cropped readable panels
@@ -440,59 +440,91 @@ def main():
         pt=12.4, color=MUTED_TEXT,
     )
 
-    # 9. Slide 12: Results and Analysis — Honest Sentiment Breakdown + Exact Clustering Metric Space
+    # 9. Slide 12: Results and Analysis — Held-Out Clustering (N=1,580, K=6) & Expanded Sentiment (N=2,827)
     s_res = _find_slide_by_title(prs, "Results and Analysis")
     _clear_body_shapes(s_res)
     _setup_content_chrome(
         s_res,
         "Results and Analysis",
-        "Clustering benchmark (N = 498, K = 6) and RoBERTa sentiment (N = 120)",
+        "Held-out clustering (N = 1,580, K = 6) & sentiment benchmark (N = 2,827)",
         12,
     )
-    b = cb["baselines"]
-    b1 = b["baseline_1_tfidf_kmeans"]
-    b2 = b["baseline_2_sbert_kmeans"]
-    bp = b["proposed_sbert_reduced_kmeans"]
 
+    # Left column: Held-out K=6 external clustering evaluation (N=1,580)
+    _add_textbox(s_res, 0.80, 1.92, 5.75, 0.30, "Held-Out K = 6 External Clustering (N = 1,580)", pt=13.6, bold=True, color=DARK_TEXT)
     _draw_styled_table(
         s_res,
         x=0.80,
-        top=1.96,
-        col_widths=[3.70, 1.90, 2.15, 1.85, 2.20],
-        headers=["Representation", "Silhouette ↑", "Davies–Bouldin ↓", "Calinski–H ↑", "Topic diversity ↑"],
+        top=2.24,
+        col_widths=[3.15, 1.30, 1.30],
+        headers=["Model", "NMI ↑", "ARI ↑"],
         rows=[
-            ["TF-IDF + K-Means", f"{b1['silhouette_score']:.4f}", f"{b1['davies_bouldin_index']:.4f}", f"{b1['calinski_harabasz_index']:.2f}", f"{b1['topic_diversity']:.4f}"],
-            ["SBERT + K-Means", f"{b2['silhouette_score']:.4f}", f"{b2['davies_bouldin_index']:.4f}", f"{b2['calinski_harabasz_index']:.2f}", f"{b2['topic_diversity']:.4f}"],
-            ["SBERT + SVD-10 + K-Means", f"{bp['silhouette_score']:.4f}", f"{bp['davies_bouldin_index']:.4f}", f"{bp['calinski_harabasz_index']:.2f}", f"{bp['topic_diversity']:.4f}"],
+            ["TF-IDF + K-Means", "0.1138", "0.0356"],
+            ["Raw SBERT + K-Means", "0.1650", "0.1309"],
+            ["SBERT + SVD-10 + K-Means", "0.1618", "0.1265"],
         ],
-        header_h=0.45,
-        row_h=0.46,
-        hdr_pt=14.0,
-        cell_pt=13.8,
-    )
-
-    _add_textbox(s_res, 0.80, 3.94, 5.25, 0.36, "Sentiment Model (120 Labeled Airline Texts)", pt=14.8, bold=True, color=DARK_TEXT)
-    _add_rect(s_res, 0.80, 4.34, 5.24, 0.86, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
-    _add_textbox(
-        s_res, 0.88, 4.44, 5.08, 0.68,
-        f"Accuracy: {se['accuracy']*100:.2f}% (100/120 correct)  |  Macro-F1: {se['macro_f1']:.4f}\n"
-        f"Incorrect classifications: {se['n_samples'] - 100}/120  |  Inference failures: {se['inference_error_count']}/120",
-        pt=12.0, bold=False, color=DARK_TEXT,
+        header_h=0.38,
+        row_h=0.38,
+        hdr_pt=12.6,
+        cell_pt=12.2,
     )
     _add_textbox(
-        s_res, 0.80, 5.42, 5.20, 1.24,
-        "• SBERT+SVD-10 cuts clustering dims by 97.4% (384→10). TF-IDF scores in TF-IDF space; SBERT runs share 384-D geometry.\n"
-        "• Absolute silhouette stays modest (continuous manifolds); TF-IDF gives higher topic diversity.",
-        pt=12.0, color=MUTED_TEXT,
+        s_res, 0.80, 3.82, 5.75, 0.56,
+        "Legacy N=498 internal: SBERT+SVD-10 Sil. 0.0384 vs. TF-IDF 0.0176.\n"
+        "Default K=6 kept (stability 0.642); K=4 peak internal; K=5/9/10 ARI ≥ 0.948.",
+        pt=10.6, color=MUTED_TEXT,
+    )
+    clust_fig = os.path.join(FIG_PREVIEW, "enhanced_clustering_validation.png")
+    with Image.open(clust_fig) as im:
+        cw, ch = im.size
+    c_scale = min(5.65 / cw, 2.12 / ch)
+    c_w, c_h = cw * c_scale, ch * c_scale
+    _add_rect(s_res, 0.80, 4.42, 5.75, 2.22, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    s_res.shapes.add_picture(
+        clust_fig,
+        Inches(0.80 + (5.75 - c_w) / 2.0),
+        Inches(4.42 + (2.22 - c_h) / 2.0),
+        width=Inches(c_w),
+        height=Inches(c_h),
     )
 
-    _add_rect(s_res, 6.20, 3.98, 3.28, 2.62, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
-    s_res.shapes.add_picture(os.path.join(FIG_PREVIEW, "svd_sweep.png"), Inches(6.25), Inches(4.14), width=Inches(3.18))
-    _add_textbox(s_res, 6.25, 6.32, 3.18, 0.25, "SVD dimensionality sweep", pt=10.5, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
-
-    _add_rect(s_res, 9.65, 3.98, 2.95, 2.62, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
-    s_res.shapes.add_picture(os.path.join(FIG_PREVIEW, "sentiment_cm.png"), Inches(9.75), Inches(4.02), width=Inches(2.75))
-    _add_textbox(s_res, 9.70, 6.32, 2.85, 0.25, "RoBERTa confusion matrix (N=120)", pt=10.5, color=MUTED_TEXT, align=PP_ALIGN.CENTER)
+    # Right column: Held-out Sentiment Benchmark (N=2,827)
+    _add_textbox(s_res, 6.80, 1.92, 5.75, 0.30, "Held-Out Sentiment Comparison (N = 2,827)", pt=13.6, bold=True, color=DARK_TEXT)
+    _draw_styled_table(
+        s_res,
+        x=6.80,
+        top=2.24,
+        col_widths=[2.45, 0.90, 1.20, 1.20],
+        headers=["Model", "Test N", "Accuracy", "Macro-F1"],
+        rows=[
+            ["TF-IDF + LogReg", "2,827", "80.16%", "0.7452"],
+            ["Twitter-RoBERTa", "2,827", "82.28%", "0.7697"],
+        ],
+        header_h=0.40,
+        row_h=0.43,
+        hdr_pt=11.6,
+        cell_pt=12.0,
+    )
+    _add_textbox(
+        s_res, 6.80, 3.56, 5.75, 0.82,
+        "• Paired test (N=5,000 boot): ΔAcc +2.12pp, McNemar exact p = 0.0176.\n"
+        "• Neutral recall: LogReg 0.6707 vs. RoBERTa 0.6224; 0/2,827 RoBERTa failures.\n"
+        "• Uncached CPU infer: LogReg 0.115s vs. RoBERTa 213.2s (Legacy N=120: 83.33%).",
+        pt=10.5, color=MUTED_TEXT,
+    )
+    sent_fig = os.path.join(FIG_PREVIEW, "sentiment_full_comparison.png")
+    with Image.open(sent_fig) as im:
+        sw, sh = im.size
+    s_scale = min(5.65 / sw, 2.12 / sh)
+    s_w, s_h = sw * s_scale, sh * s_scale
+    _add_rect(s_res, 6.80, 4.42, 5.75, 2.22, fill_rgb=ROW_WHITE, line_rgb=LINE_GRAY)
+    s_res.shapes.add_picture(
+        sent_fig,
+        Inches(6.80 + (5.75 - s_w) / 2.0),
+        Inches(4.42 + (2.22 - s_h) / 2.0),
+        width=Inches(s_w),
+        height=Inches(s_h),
+    )
 
     # 10. Slide 13: Ablation Study (A0-A6)
     s_abl = _find_slide_by_title(prs, "Ablation Study")
@@ -541,9 +573,31 @@ def main():
         pt=12.8, color=MUTED_TEXT,
     )
 
-    # 11. Slide 14: Discussion and Limitations
+    # 11. Slide 14: Discussion and Limitations (updated for held-out clustering & sentiment evidence)
     s_disc = _find_slide_by_title(prs, "Discussion and Limitations")
-    _set_footer_num(s_disc, 14)
+    _clear_body_shapes(s_disc)
+    _setup_content_chrome(
+        s_disc,
+        "Discussion and Limitations",
+        "Scientific interpretation, statistical scope & remaining caveats",
+        14,
+    )
+    _add_textbox(s_disc, 0.85, 1.98, 11.65, 0.36, "Interpretation of Verified Results", pt=16.5, bold=True, color=DARK_TEXT)
+    _add_textbox(
+        s_disc, 1.00, 2.38, 11.40, 1.48,
+        "• Contextual embeddings outperform TF-IDF on both N=498 internal structure and N=1,580 held-out external alignment (NMI 0.1618–0.1650 vs. 0.1138); Raw SBERT edges out SVD-10 slightly while SVD compresses clustering dims (384→10).\n"
+        "• Zero-shot Twitter-RoBERTa outperforms an in-domain 3-fold-CV Logistic Regression baseline on N=2,827 test records (82.28% vs. 80.16%, McNemar p = 0.0176), whereas LogReg provides higher neutral recall (0.6707 vs. 0.6224) at 1,860× faster CPU inference.\n"
+        "• Evidence guardrails (A5) and BH-FDR pruning (A4) limit unsupported root-cause claims by abstaining when text lacks factor confirmation.",
+        pt=13.8, color=DARK_TEXT,
+    )
+    _add_textbox(s_disc, 0.85, 4.02, 11.65, 0.36, "Methodological Limitations", pt=16.5, bold=True, color=DARK_TEXT)
+    _add_textbox(
+        s_disc, 1.00, 4.42, 11.40, 2.05,
+        "• Single-label complaint annotations (negativereason) over multi-issue tweets and class imbalance limit hard K-Means NMI/ARI to modest levels (~0.16 / 0.13); default K=6 trades lower stability (0.642) for finer granularity than K=5 (0.968).\n"
+        "• No independent human-labeled stance or real incident-onset timestamps exist in the corpus; Fisher exact / BH-FDR factors report statistical candidate associations, never verified causal proof.\n"
+        "• Historical A0–A6 ablations consume supplied sentiment labels; external generalization beyond English airline tweets requires real non-airline validation (SaaS is synthetic).",
+        pt=13.8, color=DARK_TEXT,
+    )
 
     # 12. Slide 15: References
     s_ref = _find_slide_by_title(prs, "References")
@@ -579,13 +633,13 @@ def main():
         "Research Gap: Walk row-by-row through the 4 limitations solved and stress causal discipline: candidate associations, not verified causal proof.",
         "Objectives: Summarize the 6 measurable engineering and research objectives from traceable ingestion to web UI and ablation validation.",
         "Architecture Flow: Explain that upstream ingestion/clustering branches cleanly into Branch A (Temporal Analysis independent of sentiment + Sentiment/Volume -> EmergingScore) and Branch B (Aspects/Metadata -> Fisher/Lift/NPMI -> BH-FDR -> Candidate Factors -> Evidence Stance), both published via atomic AnalysisSnapshot to FastAPI/SQLite and React.",
-        "Methodology & Implementation: Walk through the 6 layers and highlight guardrails—temporal analysis requires >=5 valid timestamps and >=50% coverage (else TEMPORAL_UNAVAILABLE), atomic SQLite rollback, immutable snapshot isolation, and 52 defined automated pytest tests.",
+        "Methodology & Implementation: Walk through the 6 layers and highlight guardrails—temporal analysis requires >=5 valid timestamps and >=50% coverage (else TEMPORAL_UNAVAILABLE), atomic SQLite rollback, immutable snapshot isolation, and 66 passing automated pytest tests.",
         "EmergingScore Logic: Explain the 5 normalized signals (0.30 growth + 0.20 volume + 0.20 recentness + 0.20 negative sentiment + 0.10 coherence) and separate Sample Support counts from operational priority.",
-        "Data Description: Clarify roles—1,000-row (999 valid) airline sample powers live UI demos; deterministic first-500 prefix -> 498 valid items powers RQ1 & A0-A6; 120 labeled texts test RoBERTa; 500 synthetic SaaS entries show cross-domain functionality (not external generalization).",
+        "Data Description: Clarify all dataset splits—999 valid airline UI demo; 498 legacy A0-A6 slice; 7,896 substantive negative tweets (6,316 train / 1,580 held-out eval) for clustering validation; 14,132 deduplicated tweets (11,305 train / 2,827 held-out test) for LogReg vs RoBERTa; 120 legacy sentiment reference; and 500 synthetic SaaS entries for cross-domain UI demo only.",
         "Application Interface: Point to the cropped live Overview Console (999 airline records, 7-emotion cosine anchors) and Root-Cause Investigation page (Lift/NPMI/BH-FDR, NetworkX graph, and non-causal guardrail banner).",
-        "Results & Analysis: Clarify feature geometry—TF-IDF baseline metrics are computed in its 1,500-D TF-IDF feature space, whereas raw SBERT and SBERT+SVD-10 share the 384-D SBERT space. Also clarify RoBERTa sentiment reaches 83.33% accuracy (100/120 correct, 20/120 incorrect classifications) with 0/120 runtime inference failures.",
-        "Ablation Study (A0-A6): Explain rank displacement (A1 shifts up to 2 spots; A3 shifts 1), FDR pruning (3->2 factors in A4), and the A5 chart showing 8 of 14 naive quotes abstained when checking candidate factor 'delay'.",
-        "Discussion & Limitations: Be transparent—small sample, internal validity metrics are not incident accuracy, A0 uses dataset sentiment labels, A5 uses rule-based stance without human ground truth, synthetic SaaS is not external validation, and statistical co-occurrence is not causation.",
+        "Results & Analysis: Cover all viva defense points clearly: (1) Why original silhouette (~0.03) is low: normalized 384-D embeddings concentrate on a continuous hypersphere where single tweets combine multiple issues (delayed flight + gate agent + rebooking), not pipeline failure. (2) What NMI (0.1618-0.1650) and ARI (0.1265-0.1309) measure on held-out N=1,580 K=6: agreement with unseen human negativereason categories, clearly beating TF-IDF (0.1138 / 0.0356); note Raw SBERT edges out SVD-10 slightly while SVD cuts clustering dims 384->10. (3) Why K=6 stays the default: K=4 peaks internally, K=5 (0.968) and K=9/10 (>=0.948) have higher stability, whereas K=6 retains continuity and practical granularity. (4) Why LogReg (N=11,305 train, 3-fold CV, balanced) is a fair in-domain supervised baseline against strictly zero-shot Twitter-RoBERTa on identical N=2,827 held-out tweets. (5) Why RoBERTa's +2.12pp accuracy (82.28% vs 80.16%) and +0.0246 Macro-F1 gain are statistically significant under paired 5,000-bootstrap CIs and McNemar exact test (p=0.0176) despite overlapping individual CIs, plus uncached CPU latency (213.2s RoBERTa vs 0.115s LogReg). (6) Neutral recall is higher for in-domain LogReg (0.6707 vs 0.6224), while RoBERTa leads on positive F1 (0.7811 vs 0.7183). (7) Emphasize that Fisher/BH-FDR factors are candidate associations, not causal proof.",
+        "Ablation Study (A0-A6): Explain rank displacement on the legacy N=498 slice (A1 shifts up to 2 spots; A3 shifts 1), FDR pruning (3->2 factors in A4), and the A5 chart showing 8 of 14 naive quotes abstained when checking candidate factor 'delay'.",
+        "Discussion & Limitations: Be transparent—modest NMI/ARI (~0.16/0.13) reflect single-label human annotations on overlapping issues; K=6 vs K=5/9/10 stability tradeoff; zero-shot RoBERTa sarcasm/neutral limits vs fast in-domain LogReg; no incident-onset timestamps or human stance labels; SaaS is synthetic; statistical association is never causal proof.",
         "References: Acknowledge all foundational papers, the CardiffNLP sentiment model, Kaggle dataset, scikit-learn, and the reproducible GitHub repository.",
     ]
     assert len(prs.slides) == 15, f"Expected 15 slides, found {len(prs.slides)}"

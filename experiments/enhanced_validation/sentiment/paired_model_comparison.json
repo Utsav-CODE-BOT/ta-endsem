@@ -1,0 +1,61 @@
+{
+  "n_evaluated": 2827,
+  "model_a": "twitter_roberta_pretrained",
+  "model_b": "tfidf_logistic_regression",
+  "random_seed": 42,
+  "n_bootstrap": 5000,
+  "alpha": 0.05,
+  "point_estimates": {
+    "accuracy_model_a": 0.8228,
+    "accuracy_model_b": 0.8016,
+    "delta_accuracy_a_minus_b": 0.0212,
+    "macro_f1_model_a": 0.7697,
+    "macro_f1_model_b": 0.7452,
+    "delta_macro_f1_a_minus_b": 0.0246
+  },
+  "paired_bootstrap": {
+    "delta_accuracy": {
+      "observed_diff": 0.0212,
+      "ci_95": [
+        0.0046,
+        0.0382
+      ],
+      "includes_zero": false,
+      "statistically_significant_at_alpha": true
+    },
+    "delta_macro_f1": {
+      "observed_diff": 0.0246,
+      "ci_95": [
+        0.0037,
+        0.0465
+      ],
+      "includes_zero": false,
+      "statistically_significant_at_alpha": true
+    }
+  },
+  "mcnemar_test": {
+    "contingency_2x2": {
+      "both_correct": 1987,
+      "model_b_only_correct_logreg_only": 279,
+      "model_a_only_correct_roberta_only": 339,
+      "both_wrong": 222,
+      "total": 2827
+    },
+    "discordant_pairs": 618,
+    "net_correct_gain_a_over_b": 60,
+    "exact_binomial_p_value": 0.01755774121654119,
+    "exact_binomial_p_value_formatted": "1.755774e-02",
+    "continuity_corrected_chi2": 5.6327,
+    "continuity_corrected_p_value": 0.01762859853187549,
+    "continuity_corrected_p_value_formatted": "1.762860e-02",
+    "significant_at_alpha": true
+  },
+  "execution_timestamp": "2026-12-03 06:05:38 UTC",
+  "logreg_cv_folds_verified": 3,
+  "reproduction_verified_against_committed_confusion_matrices": true,
+  "population_alignment": {
+    "train_count": 11305,
+    "test_count": 2827,
+    "test_split_seed": 42
+  }
+}

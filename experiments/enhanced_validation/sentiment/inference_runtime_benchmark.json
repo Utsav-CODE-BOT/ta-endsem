@@ -1,0 +1,71 @@
+{
+  "benchmark_name": "Fresh_Uncached_Inference_Runtime_Benchmark",
+  "execution_timestamp": "2026-12-03 06:09:17 UTC",
+  "hardware_and_environment": {
+    "python_version": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu_count": 16,
+    "torch_version": "2.14.0+cpu",
+    "cuda_available": false,
+    "device": "cpu"
+  },
+  "evaluation_population": {
+    "split": "held_out_test_80_20",
+    "records_processed": 2827,
+    "random_seed": 42
+  },
+  "tfidf_logistic_regression": {
+    "model_loading_note": "Fitted in-memory scikit-learn Pipeline already instantiated prior to inference benchmark; fit+3-fold CV time recorded separately.",
+    "train_and_3fold_cv_fit_seconds": 38.931,
+    "n_repetitions": 5,
+    "measurement_type": "warm_repeated_5_runs",
+    "tfidf_transform_runs_seconds": [
+      0.11463,
+      0.10069,
+      0.12112,
+      0.1381,
+      0.1194
+    ],
+    "tfidf_transform_median_seconds": 0.1194,
+    "classifier_predict_runs_seconds": [
+      0.00126,
+      0.00122,
+      0.00149,
+      0.00138,
+      0.00187
+    ],
+    "classifier_predict_median_seconds": 0.00138,
+    "end_to_end_runs_seconds": [
+      0.10817,
+      0.12002,
+      0.11457,
+      0.12555,
+      0.11467
+    ],
+    "end_to_end_median_seconds": 0.11467,
+    "end_to_end_std_seconds": 0.00584,
+    "records_per_second_median": 24653.4
+  },
+  "twitter_roberta_pretrained": {
+    "model_name": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+    "batch_size": 64,
+    "device": "cpu",
+    "measurement_type": "single_run_fresh_uncached_after_16_item_warmup",
+    "cold_model_load_seconds": 2.66,
+    "standalone_tokenization_seconds": 0.398,
+    "fresh_uncached_inference_seconds": 213.235,
+    "cold_load_plus_inference_seconds": 215.895,
+    "records_processed": 2827,
+    "cache_hits": 0,
+    "cache_misses": 2827,
+    "failed_inferences": 0,
+    "warm_inference_records_per_second": 13.26,
+    "cold_total_records_per_second": 13.09,
+    "predictions_match_cached_manifest": true
+  },
+  "speedup_comparison": {
+    "warm_inference_speedup_logreg_over_roberta": 1859.6,
+    "cold_roberta_vs_warm_logreg_ratio": 1882.8,
+    "disclosure": "Logistic Regression timings are median of 5 warm CPU runs in memory; Twitter-RoBERTa is a single full-corpus CPU pass (batch_size=64) executed without cache, after measuring cold Hugging Face pipeline loading separately."
+  }
+}

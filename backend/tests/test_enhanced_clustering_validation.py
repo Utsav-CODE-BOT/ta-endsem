@@ -9,6 +9,8 @@ import pandas as pd
 import pytest
 
 from ml.evaluation.clustering_k_selection import (
+    get_embedding_cache_signature,
+    encode_with_matrix_cache,
     prepare_external_clustering_dataset,
     evaluate_k_range,
     evaluate_clustering_stability,
@@ -140,3 +142,67 @@ def test_prepare_external_dataset_real_csv_counts_and_disjoint_split():
     assert tr.isdisjoint(ev)
     assert "Can't Tell" not in set(df["negativereason_clean"].tolist())
     assert bundle["audit"]["final_evaluated_records"] == len(df)
+
+
+def test_embedding_cache_signature_changes_when_middle_text_changes(tmp_path):
+    class CountingEmbedder:
+        model_name = "mock-sbert-v1"
+        embedding_dim = 4
+        calls = 0
+
+        def encode(self, texts, batch_size=64, show_progress_bar=False, use_cache=False):
+            self.calls += 1
+            return np.full((len(texts), 4), float(self.calls), dtype=np.float32)
+
+    texts_a = [
+        "first flight delayed",
+        "middle record luggage missing",
+        "last complaint service wait",
+    ]
+    texts_b = [
+        "first flight delayed",
+        "middle record luggage DAMAGED",  # Boundary items unchanged; middle altered
+        "last complaint service wait",
+    ]
+
+    sig_a = get_embedding_cache_signature("mock-sbert-v1", texts_a)
+    sig_b = get_embedding_cache_signature("mock-sbert-v1", texts_b)
+    assert sig_a["dataset_hash"] != sig_b["dataset_hash"]
+    assert sig_a["signature"] != sig_b["signature"]
+
+    cache_file = str(tmp_path / "matrix_cache.npz")
+    embedder = CountingEmbedder()
+    _, hit1 = encode_with_matrix_cache(embedder, texts_a, cache_file, dataset_signature="same_boundary")
+    assert hit1 is False and embedder.calls == 1
+
+    # Exact replay hits cache and preserves metadata
+    _, hit2 = encode_with_matrix_cache(embedder, texts_a, cache_file, dataset_signature="same_boundary")
+    assert hit2 is True and embedder.calls == 1
+    with np.load(cache_file, allow_pickle=False) as loaded:
+        for req in [
+            "model_name",
+            "model_revision",
+            "dataset_hash",
+            "record_count",
+            "embedding_dimension",
+            "preprocessing_signature",
+            "creation_timestamp",
+        ]:
+            assert req in loaded.files
+
+    # Changing a middle text invalidates cache and forces recomputation even with same dataset_signature label
+    _, hit3 = encode_with_matrix_cache(embedder, texts_b, cache_file, dataset_signature="same_boundary")
+    assert hit3 is False and embedder.calls == 2
+
+
+def test_external_validation_zero_label_leakage():
+    bundle_a, emb = _synthetic_clustering_bundle(n_samples=120, seed=42)
+    bundle_b, _ = _synthetic_clustering_bundle(n_samples=120, seed=42)
+    bundle_b["df"]["negativereason_clean"] = "Uniform Corrupted Reason"
+
+    res_a = run_external_validation(bundle_a, emb, selected_k=3, reference_k=3, random_seed=42, reduction_dims=8)
+    res_b = run_external_validation(bundle_b, emb, selected_k=3, reference_k=3, random_seed=42, reduction_dims=8)
+    for mkey in ["tfidf_kmeans", "sbert_raw_kmeans", "sbert_svd_kmeans"]:
+        ma = res_a["held_out_evaluation"]["3"]["models"][mkey]["internal_eval_metrics"]
+        mb = res_b["held_out_evaluation"]["3"]["models"][mkey]["internal_eval_metrics"]
+        assert ma == mb

@@ -473,10 +473,137 @@ def generate_evidence_ablation() -> None:
     _save_both(fig, "evidence_ablation", tight_pad=0.06)
 
 
+def generate_enhanced_clustering_figure() -> None:
+    """
+    Fig. (Enhanced Clustering): Compact 2-panel IEEE/PPT figure from enhanced_validation JSONs:
+    (a) Held-Out K=6 External NMI & ARI (N=1,580), and (b) Multi-Seed ARI Stability (K=4..12).
+    """
+    ext_path = os.path.join(EXPERIMENTS_DIR, "enhanced_validation", "clustering", "external_validation_results.json")
+    stab_path = os.path.join(EXPERIMENTS_DIR, "enhanced_validation", "clustering", "stability_results.json")
+    with open(ext_path, "r", encoding="utf-8") as f:
+        ext_res = json.load(f)
+    with open(stab_path, "r", encoding="utf-8") as f:
+        stab_res = json.load(f)
+
+    models = ext_res["held_out_evaluation"]["6"]["models"]
+    names = ["TF-IDF", "Raw SBERT", "SBERT+SVD"]
+    keys = ["tfidf_kmeans", "sbert_raw_kmeans", "sbert_svd_kmeans"]
+    nmis = [models[k]["nmi"] for k in keys]
+    aris = [models[k]["ari"] for k in keys]
+
+    stab = stab_res["stability_by_k"]
+    ks = sorted(int(k) for k in stab.keys())
+    means = [stab[str(k)]["mean_pairwise_ari"] for k in ks]
+    stds = [stab[str(k)]["std_pairwise_ari"] for k in ks]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.0, 2.85), gridspec_kw={"wspace": 0.32})
+
+    # Panel (a): Held-Out NMI & ARI (N=1,580, K=6)
+    x = np.arange(len(names)) * 1.18
+    w = 0.40
+    b1 = ax1.bar(x - w / 2 - 0.02, nmis, width=w, color="#374151", label="NMI", zorder=3)
+    b2 = ax1.bar(x + w / 2 + 0.02, aris, width=w, color="#9CA3AF", edgecolor="#374151", linewidth=0.7, label="ARI", zorder=3)
+    for bars in (b1, b2):
+        for bar in bars:
+            h = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width() / 2, h + 0.005, f"{h:.3f}", ha="center", va="bottom", fontsize=7.0, color="#111827")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(names, fontsize=8.0)
+    ax1.set_ylim(0, 0.215)
+    ax1.set_ylabel("Score", fontsize=8.4)
+    ax1.set_title("(a) Held-Out Agreement (N=1,580, K=6)", fontsize=8.8, fontweight="bold", pad=8)
+    ax1.yaxis.grid(True, linestyle="-", linewidth=0.45, color="#E2E8F0", zorder=0)
+    for sp in ["top", "right"]:
+        ax1.spines[sp].set_visible(False)
+    ax1.legend(frameon=False, fontsize=7.6, loc="upper left")
+
+    # Panel (b): Multi-Seed ARI Stability (K=4..12)
+    ax2.errorbar(
+        ks, means, yerr=stds, fmt="-o", color="#1F2937", ecolor="#6B7280",
+        elinewidth=1.1, capsize=3, markersize=4.4, linewidth=1.4, zorder=3
+    )
+    ax2.axvline(6, color="#7A7A7A", linestyle="--", linewidth=0.95, zorder=2)
+    ax2.text(6.14, 1.005, "K=6: 0.642±0.10", fontsize=7.0, color="#374151", va="center", ha="left")
+    ax2.set_xticks(ks)
+    ax2.set_xticklabels([str(k) for k in ks], fontsize=7.8)
+    ax2.set_ylim(0.45, 1.09)
+    ax2.set_xlabel("Clusters (K)", fontsize=8.2)
+    ax2.set_ylabel("Mean pairwise ARI", fontsize=8.4)
+    ax2.set_title("(b) Multi-Seed Stability (Seeds: 21, 42, 123)", fontsize=8.8, fontweight="bold", pad=8)
+    ax2.yaxis.grid(True, linestyle="-", linewidth=0.45, color="#E2E8F0", zorder=0)
+    for sp in ["top", "right"]:
+        ax2.spines[sp].set_visible(False)
+
+    _save_both(fig, "enhanced_clustering_validation", tight_pad=0.06)
+
+
+def generate_enhanced_sentiment_figure() -> None:
+    """
+    Fig. (Enhanced Sentiment): Compact 2-panel IEEE/PPT figure from enhanced_validation JSONs:
+    (a) Held-Out Model Comparison (N=2,827), and (b) Twitter-RoBERTa 3x3 Confusion Matrix.
+    """
+    comp_path = os.path.join(EXPERIMENTS_DIR, "enhanced_validation", "sentiment", "sentiment_comparison_results.json")
+    with open(comp_path, "r", encoding="utf-8") as f:
+        comp = json.load(f)
+
+    lr = comp["models"]["tfidf_logistic_regression"]
+    rb = comp["models"]["twitter_roberta_pretrained"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.1, 2.85), gridspec_kw={"wspace": 0.34, "width_ratios": [1.18, 1.0]})
+
+    # Panel (a): Metric Bars
+    metrics = ["Accuracy", "Macro-F1", "Neut. Rec.", "Pos. F1"]
+    lr_v = [lr["accuracy"], lr["macro_f1"], lr["class_metrics"]["neutral"]["recall"], lr["class_metrics"]["positive"]["f1_score"]]
+    rb_v = [rb["accuracy"], rb["macro_f1"], rb["class_metrics"]["neutral"]["recall"], rb["class_metrics"]["positive"]["f1_score"]]
+    x = np.arange(len(metrics)) * 1.25
+    w = 0.42
+    b1 = ax1.bar(x - w / 2 - 0.03, lr_v, width=w, color="#6B7280", label="TF-IDF + LogReg", zorder=3)
+    b2 = ax1.bar(x + w / 2 + 0.03, rb_v, width=w, color="#1F2937", label="Twitter-RoBERTa", zorder=3)
+    for bars in (b1, b2):
+        for bar in bars:
+            h = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width() / 2, h + 0.015, f"{h:.3f}", ha="center", va="bottom", fontsize=6.8, color="#111827")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(metrics, fontsize=7.8)
+    ax1.set_ylim(0, 1.02)
+    ax1.set_ylabel("Score", fontsize=8.4)
+    ax1.set_title("(a) Held-Out Test (N=2,827)", fontsize=8.8, fontweight="bold", pad=22)
+    ax1.yaxis.grid(True, linestyle="-", linewidth=0.45, color="#E2E8F0", zorder=0)
+    for sp in ["top", "right"]:
+        ax1.spines[sp].set_visible(False)
+    ax1.legend(frameon=False, fontsize=7.3, loc="lower center", bbox_to_anchor=(0.5, 1.005), ncol=2)
+
+    # Panel (b): RoBERTa CM (N=2,827)
+    order = ["negative", "neutral", "positive"]
+    lbls = ["Neg.", "Neut.", "Pos."]
+    cm = rb["confusion_matrix"]
+    mat = np.array([[cm[r][c] for c in order] for r in order], dtype=int)
+    im = ax2.imshow(mat, cmap="Greys", aspect="equal")
+    ax2.set_xticks(range(3))
+    ax2.set_xticklabels(lbls, fontsize=8.0)
+    ax2.set_yticks(range(3))
+    ax2.set_yticklabels(lbls, fontsize=8.0)
+    ax2.set_xlabel("Predicted", fontsize=8.2)
+    ax2.set_ylabel("Reference", fontsize=8.2)
+    ax2.set_title("(b) RoBERTa Confusion Matrix", fontsize=8.8, fontweight="bold", pad=10)
+    thresh = mat.max() * 0.55
+    for i in range(3):
+        for j in range(3):
+            v = mat[i, j]
+            ax2.text(j, i, str(v), ha="center", va="center", fontsize=8.4, fontweight="bold",
+                     color="#FFFFFF" if v >= thresh else "#111827")
+    cbar = fig.colorbar(im, ax=ax2, fraction=0.046, pad=0.05)
+    cbar.ax.tick_params(labelsize=7.0)
+
+    _save_both(fig, "sentiment_full_comparison", tight_pad=0.06)
+
+
 if __name__ == "__main__":
     generate_architecture_diagram()
     generate_clustering_benchmark()
     generate_svd_sweep()
     generate_sentiment_cm()
     generate_evidence_ablation()
+    generate_enhanced_clustering_figure()
+    generate_enhanced_sentiment_figure()
     print("All report figures generated successfully.")

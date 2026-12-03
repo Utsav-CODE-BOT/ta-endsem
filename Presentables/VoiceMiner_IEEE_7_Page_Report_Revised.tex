@@ -45,7 +45,7 @@ Bengaluru 560035, India}
 \maketitle
 
 \begin{abstract}
-Large collections of customer reviews and support messages contain early signs of service degradation, but traditional sentiment dashboards may fail to connect paraphrased complaints, distinguish persistent volume from unusual acceleration, or justify a suspected contributing factor with textual evidence. This paper presents \VM, an end-to-end natural language processing system for discovering, prioritizing, and investigating customer-voice issues. The application cleans multi-source text, forms unsupervised semantic clusters using 384-dimensional Sentence-BERT embeddings, Truncated Singular Value Decomposition (SVD), K-means and class-based TF--IDF, and enriches each cluster with transformer sentiment and aspect information. A temporal layer incorporates rolling statistics, exponentially weighted moving averages, cumulative-sum change detection, and a Bayesian issue-prevalence comparison. An interpretable five-component EmergingScore ranks issues while separating urgency from sample support. Candidate explanatory factors are evaluated by association statistics and \BH\ false-discovery-rate control; hypothesis-conditioned retrieval classifies retrieved feedback as supporting, contradicting, neutral, or uncertain rather than treating every similar complaint as proof. On a consistent 498-item airline-feedback evaluation sample, the proposed representation yields a silhouette score of 0.0384 versus 0.0176 for a lexical TF--IDF baseline. RoBERTa sentiment classification achieves 83.33\% accuracy and 0.796 macro-F1 on 120 labeled messages. Seven controlled ablation configurations characterize individual component effects. The results demonstrate an auditable research prototype for surfacing candidate operational issues, not verified causal inference.
+Large collections of customer reviews and support messages contain early signs of service degradation, but traditional sentiment dashboards may fail to connect paraphrased complaints, distinguish persistent volume from unusual acceleration, or justify a suspected contributing factor with textual evidence. This paper presents \VM, an end-to-end natural language processing system for discovering, prioritizing, and investigating customer-voice issues. The application cleans multi-source text, forms unsupervised semantic clusters using 384-dimensional Sentence-BERT embeddings, Truncated Singular Value Decomposition (SVD), K-means and class-based TF--IDF, and enriches each cluster with transformer sentiment and aspect information. A temporal layer incorporates rolling statistics, exponentially weighted moving averages, cumulative-sum change detection, and a Bayesian issue-prevalence comparison. An interpretable five-component EmergingScore ranks issues while separating urgency from sample support. Candidate explanatory factors are evaluated by association statistics and \BH\ false-discovery-rate control; hypothesis-conditioned retrieval classifies retrieved feedback as supporting, contradicting, neutral, or uncertain rather than treating every similar complaint as proof. On a 498-item airline slice, SBERT + SVD-10 attains a 0.0384 silhouette score versus 0.0176 for TF--IDF; on 1,580 held-out negative tweets, it yields 0.1618 NMI and 0.1265 ARI against annotated complaint reasons (versus 0.1138 and 0.0356 for TF--IDF), while three-seed stability peaks at $K\in\{5,9,10\}$. On 2,827 held-out tweets (from 14,132 deduplicated records), zero-shot RoBERTa reaches 82.28\% accuracy and 0.7697 macro-F1 versus 80.16\% and 0.7452 for an in-domain TF--IDF + Logistic Regression baseline (McNemar exact $p=0.0176$; historical 120-item slice: 83.33\%). Seven controlled ablations isolate component effects. The system surfaces auditable candidate operational issues rather than verified causal proof.
 \end{abstract}
 \begin{IEEEkeywords}
 customer feedback analytics, sentence embeddings, semantic clustering, emerging issues, sentiment analysis, change-point detection, evidence retrieval, false discovery rate
@@ -69,19 +69,21 @@ The central gap is \emph{integration and traceability}. A sentiment-only view do
 
 \section{Datasets and Problem Formulation}
 \subsection{Input data and evaluation subsets}
-The airline domain uses a local extract of the publicly available CrowdFlower/Kaggle Twitter US Airline Sentiment corpus \cite{airlinedata}. The application package contains a 1,000-record airline sample. The controlled clustering benchmark takes the \emph{first 500 rows} with a fixed selection rule and removes two invalid or too-short records, leaving $N=498$ items. A separate 120-message labeled subset is used to evaluate three-way sentiment prediction. A 500-entry synthetic e-commerce/SaaS dataset, produced by the repository's generation script, supports functional cross-domain demonstrations; it is not presented as independent external validation.
+The airline domain uses the CrowdFlower/Kaggle Twitter US Airline Sentiment corpus \cite{airlinedata} (14,640 raw tweets). After removing 155 duplicate tweet IDs, short invalid texts ($<3$ tokens), and normalized text duplicates, two expanded held-out protocols complement the legacy application slices (Table~\ref{tab:data}): (i) an external clustering benchmark of 7,896 substantive negative tweets across 9 non-ambiguous \texttt{negativereason} labels (excluding 1,163 ``Can't Tell'' entries; tested separately in sensitivity analysis), split 80/20 into 6,316 train and 1,580 held-out tweets; and (ii) a full-corpus sentiment split of 14,132 deduplicated tweets partitioned 80/20 (seed 42) into 11,305 train and 2,827 held-out tweets. The legacy 498-row slice ($500$ deterministic prefix minus $2$ short rows) preserves continuity with historical A0--A6 ablations, the 120-row slice serves as historical sentiment baseline, and 500 synthetic SaaS records support cross-domain UI demonstration without claiming external validation.
 
 \begin{table}[t]
 \caption{Dataset Roles and Evaluation Boundaries}
 \label{tab:data}
-\centering\footnotesize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{p{.42\columnwidth}p{.15\columnwidth}p{.35\columnwidth}}
+\centering\footnotesize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{p{.39\columnwidth}p{.22\columnwidth}p{.32\columnwidth}}
 \toprule
-\textbf{Subset} & \textbf{Size} & \textbf{Purpose}\\
+\textbf{Subset} & \textbf{Size (Train/Eval)} & \textbf{Purpose}\\
 \midrule
-Airline application sample & 1,000 (999 valid) & Interactive domain demo\\
-Airline evaluated slice & 498 & Clustering and A0--A6\\
-Airline labeled subset & 120 & RoBERTa sentiment test\\
+Airline UI demo sample & 1,000 (999 valid) & Live dashboard demo\\
+Legacy clustering slice & 498 & Historical A0--A6 ablations\\
+Historical sentiment slice & 120 & Prior RoBERTa baseline\\
+External clustering split & 7,896 (6,316 / 1,580) & $K$-sweep, NMI/ARI, stability\\
+Full sentiment split & 14,132 (11,305 / 2,827) & LogReg vs.\ RoBERTa, paired tests\\
 Synthetic SaaS sample & 500 & Cross-domain UI demo\\
 \bottomrule
 \end{tabular}
@@ -140,58 +142,66 @@ A query-specific retriever selects semantically related source messages and chec
 
 \section{Experimental Protocol}
 \subsection{Comparison design}
-Three representations are evaluated under K-means clustering with six groups: (i) 1,500-dimensional TF--IDF unigrams, (ii) raw 384-dimensional SBERT, and (iii) SBERT followed by 10-dimensional SVD and c-TF--IDF issue descriptions. Importantly, while condition (iii) fits K-means centroids in 10-dimensional SVD space, internal cluster-validity scores for both raw SBERT and SBERT + SVD-10 are computed on the shared 384-dimensional normalized SBERT embeddings so that partition comparisons share the same Euclidean geometry. Clustering evaluation uses the silhouette coefficient (higher is better), Davies--Bouldin index (lower is better), Calinski--Harabasz index and topic-term diversity. These are internal structure metrics, not label-based precision or recall. Because TF--IDF and dense features induce different geometries, internal scores should be interpreted as comparative descriptors rather than externally validated cluster accuracy.
+Clustering is evaluated under two complementary protocols: (i) the legacy 498-item $K=6$ representation benchmark comparing 1,500-D TF--IDF, raw 384-D SBERT, and SBERT+SVD-10 (internal SBERT metrics computed on shared 384-D vectors, noting TF--IDF uses its own 1,500-D geometry), and (ii) the expanded zero-leakage validation on 7,896 substantive negative tweets. Under (ii), \texttt{negativereason} labels are withheld during TF--IDF/SVD/K-means fitting on $N=6,316$ training texts; we sweep $K\in[4,12]$, run three-seed stability (seeds 21, 42, 123), and score unseen $N=1,580$ nearest-centroid predictions via NMI and ARI.
 
-The sentiment experiment compares RoBERTa predictions against 120 supplied airline labels. We report accuracy, macro-averaged precision, recall, F1 and the complete three-class confusion matrix. The saved artifact reports 120 successful inferences with zero failures for this run. We do not claim that this sample independently establishes probability calibration.
+The expanded sentiment evaluation trains and tunes a class-balanced TF--IDF ($1$--$2$ n-grams, 20k features) Logistic Regression model via 3-fold stratified CV on $N=11,305$ airline training tweets and compares it against zero-shot CardiffNLP Twitter-RoBERTa on the identical $N=2,827$ held-out test records (zero failed inferences). Significance is assessed with 5,000-iteration paired bootstrap confidence intervals (identical resampled indices) and two-sided McNemar tests ($\alpha=0.05$); uncached CPU inference latency is timed separately from cached replays.
 
 \subsection{Ablation design and reproducibility}
-A0 is the reference configuration. A1 removes temporal weighting, A2 substitutes lexical features for sentence embeddings, A3 removes sentiment weighting, A4 disables factor significance filtering, A5 compares sentiment-only retrieval labels with factor-aware stance decisions on the \emph{same 15 documents}, and A6 omits 10-dimensional reduction. One controlled example in the repository illustrates the effect of removing prioritization components; the report's quantitative findings below use the stored empirical A0--A6 artifact rather than conflating the demonstration with the benchmark.
-
-The repository includes deterministic sampling, explicit experiment records and 52 defined pytest test functions across API, statistical, concurrency and pipeline behavior. The stored artifacts are reproducible inputs to the presented tables; however, this paper does not assert an independently observed successful execution of all tests or a separate production deployment benchmark.
+A0 is the reference configuration on the 498-item slice ($K=6$). A1 removes temporal weighting, A2 substitutes lexical TF--IDF for SBERT, A3 removes sentiment weighting, A4 disables BH-FDR filtering, A5 compares sentiment-only retrieval with factor-aware stance decisions on the \emph{same 15 documents}, and A6 omits 10-D SVD reduction. Dense matrix caches validate SHA-256 hashes over ordered cleaned texts and model metadata; the suite passes all 66 pytest unit, security, statistical, and concurrency tests.
 
 \section{Results and Analysis}
-\subsection{Semantic clustering results}
+\subsection{Semantic clustering, \texorpdfstring{$K$}{K}-selection, and external validation}
 \begin{table}[t]
-\caption{Clustering Benchmark on 498 Airline Messages}
+\caption{Clustering Benchmarks: Legacy ($N=498$) and Held-Out ($N=1,580$, $K=6$)}
 \label{tab:cluster}
-\centering\footnotesize\setlength{\tabcolsep}{2.8pt}
-\begin{tabular}{>{\raggedright\arraybackslash}p{.40\columnwidth}rrrr}
+\centering\footnotesize\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{.36\columnwidth}rrrrrr}
 \toprule
-\textbf{Representation} & \textbf{Sil.}$\uparrow$ & \textbf{DB}$\downarrow$ & \textbf{CH}$\uparrow$ & \textbf{TD}$\uparrow$\\
+\textbf{Representation} & \textbf{Sil.}$\uparrow$ & \textbf{DB}$\downarrow$ & \textbf{CH}$\uparrow$ & \textbf{TD}$\uparrow$ & \textbf{NMI}$\uparrow$ & \textbf{ARI}$\uparrow$\\
 \midrule
-TF--IDF + K-means & 0.0176 & 6.3747 & 4.56 & \textbf{0.7500}\\
-SBERT + K-means & 0.0347 & 3.8406 & 15.32 & 0.7292\\
-SBERT + SVD-10 + K-means & \textbf{0.0384} & \textbf{3.8153} & \textbf{15.37} & 0.7292\\
+TF--IDF + K-means & 0.0176 & 6.3747 & 4.56 & \textbf{0.750} & 0.1138 & 0.0356\\
+Raw SBERT (384D) & 0.0347 & 3.8406 & 15.32 & 0.729 & \textbf{0.1650} & \textbf{0.1309}\\
+SBERT + SVD-10D & \textbf{0.0384} & \textbf{3.8153} & \textbf{15.37} & 0.729 & 0.1618 & 0.1265\\
 \bottomrule
 \end{tabular}
 \end{table}
+
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{clustering_benchmark.pdf}
-\caption{Actual saved representation comparison (silhouette and Davies--Bouldin). Bars share the same 498-record evaluation subset.}
-\label{fig:cluster}
+\includegraphics[width=\columnwidth]{enhanced_clustering_validation.pdf}
+\caption{Expanded clustering validation: (a) held-out agreement with human \texttt{negativereason} labels ($N=1,580$, $K=6$), and (b) three-seed ARI stability ($N=6,316$, $K=4..12$).}
+\label{fig:extcluster}
 \end{figure}
 
-Table~\ref{tab:cluster} and Fig.~\ref{fig:cluster} show that the proposed representation has a 0.0384 silhouette versus 0.0176 for lexical TF--IDF, a relative increase of 118.2\%. Its Davies--Bouldin value falls from 6.3747 to 3.8153 (a 40.1\% reduction). The raw SBERT baseline is closer: 0.0347 silhouette and 3.8406 Davies--Bouldin. Hence much of the improvement relative to TF--IDF is associated with contextual sentence representation; the incremental improvement attributed to SVD is smaller. All absolute silhouette scores remain low, so these results should not be presented as highly separated clusters.
+Table~\ref{tab:cluster} summarizes both the legacy $N=498$ internal structure benchmark (also profiled at SVD dimensions 5, 10, 25, and 50 yielding silhouettes 0.0314, 0.0384, 0.0386, and 0.0377 \cite{voiceminer}) and the expanded held-out external evaluation ($N=1,580$, $K=6$). Crucially, while SVD-10 reduces clustering coordinates by 97.4\% ($384\rightarrow 10$), upstream encoding remains 384-D, and \emph{raw SBERT} edges out SBERT+SVD-10 slightly on held-out NMI ($0.1650$ vs.\ $0.1618$) and ARI ($0.1309$ vs.\ $0.1265$); both dense semantic methods substantially outperform lexical TF--IDF ($0.1138$ NMI, $0.0356$ ARI). Absolute NMI and ARI remain modest because Twitter \texttt{negativereason} assigns a single imbalanced label ($73$--$2,879$ items/class) to multi-issue complaints; contingency inspection confirms isolated operational signals (e.g., 75.0\% of held-out \emph{Lost Luggage} maps to Cluster~5 and 50.0\% of \emph{Cancelled Flight} to Cluster~4), while ``Can't Tell'' inclusion attenuates SVD-10 NMI/ARI slightly to $0.1410/0.0989$ ($N=1,812$).
+
+Across $K=4..12$ ($N=6,316$ train, SVD-10), internal Silhouette ($0.0360$) and Calinski--Harabasz ($201.11$) peak at $K=4$ (composite $0.9430$; Davies--Bouldin minimizes at $K=12$, $4.1096$). Multi-seed stability (Fig.~\ref{fig:extcluster}b) is highest at $K=5$ (mean ARI $0.9677\pm 0.0126$), $K=9$ ($0.9484\pm 0.0105$), and $K=10$ ($0.9563\pm 0.0167$), whereas the current application default $K=6$ has lower stability ($0.6424\pm 0.1010$). We retain $K=6$ as the operational default to preserve granularity and continuity with A0--A6 benchmarks rather than automatically switching the dashboard to coarser $K=4$.
+
+\subsection{Full-corpus sentiment classification results}
+\begin{table}[t]
+\caption{Held-Out Sentiment Comparison on Identical Split ($N=2,827$)}
+\label{tab:sentiment}
+\centering\footnotesize\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{.38\columnwidth}rrrr}
+\toprule
+\textbf{Model / Protocol} & \textbf{Acc.\ (\%)} & \textbf{Macro-F1} & \textbf{Neut.\ Rec.} & \textbf{Pos.\ F1}\\
+\midrule
+TF--IDF + LogReg (In-Domain) & 80.16 & 0.7452 & \textbf{0.6707} & 0.7183\\
+Twitter-RoBERTa (Zero-Shot) & \textbf{82.28} & \textbf{0.7697} & 0.6224 & \textbf{0.7811}\\
+\midrule
+Historical RoBERTa ($N=120$) & 83.33 & 0.7960 & 0.7083 & 0.8261\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=.94\columnwidth]{svd_sweep.pdf}
-\caption{Saved silhouette scores for SVD dimensionalities 5, 10, 25 and 50. Ten dimensions provide a compact tradeoff; 25 dimensions score slightly higher.}
-\label{fig:svd}
-\end{figure}
-
-A dimension sweep yields silhouette values 0.0314, 0.0384, 0.0386 and 0.0377 for 5, 10, 25 and 50 components respectively (Fig.~\ref{fig:svd}). Ten dimensions therefore offer a practical compact representation close to the best score in this limited sweep. Going from 384 components to 10 reduces the number of per-record clustering coordinates by approximately 97.4\%; it does not imply the entire application or model memory footprint falls by that amount.
-
-\subsection{Sentiment classification results}
-\begin{figure}[t]
-\centering
-\includegraphics[width=.80\columnwidth]{sentiment_cm.pdf}
-\caption{Recorded three-class sentiment confusion matrix ($N=120$). Rows are supplied airline labels; columns are RoBERTa predictions.}
+\includegraphics[width=\columnwidth]{sentiment_full_comparison.pdf}
+\caption{Expanded sentiment evaluation ($N=2,827$): (a) in-domain TF--IDF + Logistic Regression vs.\ zero-shot RoBERTa, and (b) RoBERTa confusion matrix.}
 \label{fig:confusion}
 \end{figure}
 
-The confusion matrix in Fig.~\ref{fig:confusion} contains 100 correct classifications and 20 incorrect classifications out of 120 messages (zero inference failures recorded). Overall accuracy is $100/120=83.33\%$, macro-precision is 0.7829, macro-recall is 0.8123 and macro-F1 is 0.7960. The negative class has support 74 and recall $64/74=86.49\%$; the neutral class has 17 correct out of 24, indicating greater confusion for intermediate sentiment. Positive feedback achieves 19 correct out of 22. Class imbalance makes macro-F1 especially important: the overall accuracy is influenced substantially by the 74 negative examples. Results are specific to this subset and should not be generalized to multilingual or novel domains without additional testing.
+On $N=2,827$ identical held-out tweets (zero inference failures; Table~\ref{tab:sentiment}, Fig.~\ref{fig:confusion}), zero-shot Twitter-RoBERTa reaches 82.28\% accuracy (95\% CI $[80.93\%, 83.62\%]$; macro-F1 $0.7697$, CI $[0.7523, 0.7871]$), enclosing the legacy $N=120$ accuracy (83.33\%, 100/120). In-domain 3-fold-CV TF--IDF + Logistic Regression ($N=11,305$ train) achieves 80.16\% accuracy ($[78.67\%, 81.50\%]$; macro-F1 $0.7452$, $[0.7257, 0.7631]$). Although individual CIs overlap, \emph{paired} analysis confirms RoBERTa's advantage is statistically significant at $\alpha=0.05$: 5,000-iteration paired bootstrap CIs exclude zero ($\Delta\text{Acc}=+2.12\text{ pp}\ [+0.46, +3.82]$; $\Delta\text{Macro-F1}=+0.0246\ [+0.0037, +0.0465]$), and exact McNemar testing on $279$ LogReg-only vs.\ $339$ RoBERTa-only correct predictions ($1,987$ both right, $222$ both wrong) yields $p=0.0176$. Natural class imbalance ($1,811$ negative, $580$ neutral, $436$ positive) leaves neutral sensitivity challenging: LogReg achieves higher neutral recall ($0.6707$ vs.\ $0.6224$), whereas RoBERTa gains strongly on positive F1 ($0.7811$ vs.\ $0.7183$), with errors concentrated in negation, explicit \texttt{\#sarcasm}, and terse factual questions. In a separate uncached CPU timing benchmark ($N=2,827$, batch size 64), warm LogReg inference takes $0.115\text{ s}$ (median of 5 runs) versus $213.235\text{ s}$ uncached RoBERTa inference ($+2.66\text{ s}$ model load), illustrating a clear speed--accuracy tradeoff.
 
 \section{Component Ablation and Evidence Findings}
 \begin{table*}[t]
@@ -243,7 +253,7 @@ A1 provides a second useful case. When temporal weights are removed, a different
 \subsection{Independent checks along the analysis path}
 Four checks are particularly relevant to deployment and faculty review. First, the data stage should preserve record identity and never align one record's sentiment with another record's date; the deterministic evaluator retains cleaned text, time, sentiment, and record ID together. Second, the semantic stage must expose the configured number of clusters and avoid attempting more groups than records. Third, the temporal stage should explicitly announce missing or sparse dates rather than display a synthetic surge rate. Fourth, investigation output should distinguish ``no candidate available,'' ``no matching evidence,'' and ``supporting evidence found.'' These cases have materially different operational meanings even if all result in an empty panel.
 
-The FastAPI response contract includes model-validated fields for emerging issue IDs and both old and new identifier names; this prevents a populated issue list from failing due solely to a schema alias mismatch. Unit tests cover preprocessing, clustering, sentiment and statistics; integration tests cover API routes and dataset switching; additional tests exercise atomic database rollback and concurrent real-time matching during an analysis update. These test \emph{definitions} make the repository auditable, but the existence of test files is not the same as verified execution in the submission environment. A reproducible faculty demo should run the tests and preserve the terminal log.
+The FastAPI response contract validates fields for emerging issue IDs and backward-compatible identifiers. All 66 pytest unit, security, statistical, cache-provenance, and concurrency tests pass in the verified submission environment with saved execution logs, and both Airline ($N=999$) and synthetic SaaS ($N=500$) live workflows operate end to end.
 
 \subsection{Operational behavior of the two-domain demo}
 A defensible live demonstration uses the airline sample first, then independently selects the generated SaaS sample. In each run the presenter should check the analysis response status, nonempty issue list, source counts, score components, factor-evidence panes, and live text-matching behavior. The text analyzer should distinguish a new unmatched complaint from a known cluster when a strict cosine threshold is applied. After dataset switching, all pages should describe the \emph{active} dataset; this includes exported summaries, not just chart titles. The repository's sample demo script exercises both domains, but its final printed success line is not an independent assertion of persistent database correctness, so the actual API statuses and returned data should be inspected rather than inferred from that banner.
@@ -253,7 +263,7 @@ The three metric families used in this project answer different questions. Silho
 
 \section{Discussion, Threats to Validity, and Future Scope}
 \subsection{Internal and construct validity}
-Reusing the same 498 record IDs and seed supports fair within-sample comparisons, but the benchmark uses a deterministic prefix rather than an independently randomized hold-out. Silhouette, Davies--Bouldin and topic diversity quantify algorithmic structure, not the correctness of issue labels as judged by analysts. Feature-space-dependent distance metrics complicate direct comparisons across lexical and dense representations. The 120-message sentiment subset is small; in addition, the recorded ablation A0 consumes dataset labels rather than separately propagated RoBERTa predictions. Bayesian surge values express posterior comparisons under a simple prevalence model and chosen priors, not proof of a causal disruption.
+Internal validity metrics (silhouette, Davies--Bouldin, topic diversity) quantify algorithmic geometry rather than true operational incident occurrence, while external \texttt{negativereason} agreement (NMI $0.1618$, ARI $0.1265$ on $N=1,580$) is bounded by single-label human annotations over multi-issue tweets. Although full held-out sentiment validation ($N=2,827$) confirms RoBERTa's paired gain over LogReg ($p=0.0176$), the historical A0--A6 ablation ($N=498$) consumes supplied dataset sentiment labels rather than propagated RoBERTa predictions. Bayesian surge values reflect modeled prevalence uncertainty under Beta priors, not verified causal disruption.
 
 \subsection{External validity and system limitations}
 The evaluated corpus is English-language airline social text, whereas the alternate SaaS sample is synthetic and includes generated incident patterns. No independent human gold standard is supplied for root-cause identification or evidence stance. Fisher and NPMI measure co-occurrence rather than interventions; temporal precedence alone cannot rule out common causes. Missing timestamps can suppress temporal indicators by design, which is more honest than imputing artificial surge trajectories. Source-dependent report wording and broader domain transfer deserve additional validation before external adoption.
@@ -269,7 +279,7 @@ Customer comments can contain names, handles, locations and transactional detail
 Potential next steps include collecting analyst-labeled issue groups and stance annotations; evaluating real dated incident logs with alert precision/recall and detection delay; extending the corpus across genuinely held-out organizations and languages; calibration checks for severity/surge estimates; provenance-sensitive report generation; and human-in-the-loop approval of proposed contributing factors. These additions would transform an evidence-guided hypothesis system into a better-validated operational decision aid without incorrectly implying causal certainty.
 
 \section{Conclusion}
-\VM\ integrates semantic customer-voice discovery, change-aware prioritization, screened factor associations and traceable evidence retrieval in a complete web application. On the stored airline evaluation slice, SBERT with 10-dimensional SVD improves internal clustering measures over the lexical baseline, while RoBERTa attains 83.33\% sentiment accuracy on 120 labeled texts. Ablations identify measurable effects on ranking, statistical candidate filtering and rule-based evidence abstention. The main scientific conclusion is limited but useful: a modular analytics pipeline can surface interpretable \emph{candidate} emerging issues and direct an analyst to relevant records while explicitly exposing insufficient data and uncertain evidence. Future evaluations with incident and human-annotated ground truth are needed before stronger reliability or causal claims are justified.
+\VM\ integrates semantic customer-voice discovery, change-aware prioritization, screened factor associations and traceable evidence retrieval in a verified web application (66 passing pytest tests). On 1,580 held-out negative tweets, contextual SBERT representations outperform lexical TF--IDF on external complaint-reason NMI ($0.1618$--$0.1650$ vs.\ $0.1138$) and ARI ($0.1265$--$0.1309$ vs.\ $0.0356$), while retaining $K=6$ as default alongside higher-stability alternatives ($K\in\{5,9,10\}$). On 2,827 held-out tweets, zero-shot RoBERTa reaches 82.28\% accuracy and 0.7697 macro-F1, significantly outperforming an in-domain TF--IDF + Logistic Regression baseline (80.16\%, $p=0.0176$) at higher CPU inference cost ($213.2\text{ s}$ vs.\ $0.115\text{ s}$). Controlled A0--A6 ablations demonstrate rank displacement, BH-FDR screening, and evidence abstention. Together, these findings establish an auditable prototype for surfacing \emph{candidate} emerging issues without claiming causal certainty.
 
 \balance
 \begin{thebibliography}{10}
