@@ -1,0 +1,327 @@
+{
+  "n_samples": 6316,
+  "seeds": [
+    21,
+    42,
+    123
+  ],
+  "reduction_dims": 10,
+  "stability_by_k": {
+    "4": {
+      "k": 4,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.8286
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.993
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.8306
+        }
+      ],
+      "mean_pairwise_ari": 0.8841,
+      "std_pairwise_ari": 0.077,
+      "min_pairwise_ari": 0.8286,
+      "silhouette_mean": 0.0383,
+      "silhouette_std": 0.0017,
+      "davies_bouldin_mean": 4.0338,
+      "davies_bouldin_std": 0.0775,
+      "calinski_harabasz_mean": 202.38,
+      "calinski_harabasz_std": 0.9
+    },
+    "5": {
+      "k": 5,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.9536
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.9655
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.9841
+        }
+      ],
+      "mean_pairwise_ari": 0.9677,
+      "std_pairwise_ari": 0.0126,
+      "min_pairwise_ari": 0.9536,
+      "silhouette_mean": 0.0306,
+      "silhouette_std": 0.0003,
+      "davies_bouldin_mean": 4.2949,
+      "davies_bouldin_std": 0.002,
+      "calinski_harabasz_mean": 180.46,
+      "calinski_harabasz_std": 0.02
+    },
+    "6": {
+      "k": 6,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.6199
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.7758
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.5314
+        }
+      ],
+      "mean_pairwise_ari": 0.6424,
+      "std_pairwise_ari": 0.101,
+      "min_pairwise_ari": 0.5314,
+      "silhouette_mean": 0.0282,
+      "silhouette_std": 0.0008,
+      "davies_bouldin_mean": 4.2256,
+      "davies_bouldin_std": 0.0442,
+      "calinski_harabasz_mean": 162.72,
+      "calinski_harabasz_std": 1.42
+    },
+    "7": {
+      "k": 7,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.6608
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.4926
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.6684
+        }
+      ],
+      "mean_pairwise_ari": 0.6073,
+      "std_pairwise_ari": 0.0811,
+      "min_pairwise_ari": 0.4926,
+      "silhouette_mean": 0.0256,
+      "silhouette_std": 0.0011,
+      "davies_bouldin_mean": 4.1681,
+      "davies_bouldin_std": 0.0589,
+      "calinski_harabasz_mean": 149.99,
+      "calinski_harabasz_std": 1.16
+    },
+    "8": {
+      "k": 8,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.9165
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.722
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.7652
+        }
+      ],
+      "mean_pairwise_ari": 0.8012,
+      "std_pairwise_ari": 0.0834,
+      "min_pairwise_ari": 0.722,
+      "silhouette_mean": 0.0248,
+      "silhouette_std": 0.0002,
+      "davies_bouldin_mean": 4.3137,
+      "davies_bouldin_std": 0.0091,
+      "calinski_harabasz_mean": 139.31,
+      "calinski_harabasz_std": 0.08
+    },
+    "9": {
+      "k": 9,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.9518
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.9342
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.9592
+        }
+      ],
+      "mean_pairwise_ari": 0.9484,
+      "std_pairwise_ari": 0.0105,
+      "min_pairwise_ari": 0.9342,
+      "silhouette_mean": 0.0249,
+      "silhouette_std": 0.0,
+      "davies_bouldin_mean": 4.2943,
+      "davies_bouldin_std": 0.008,
+      "calinski_harabasz_mean": 130.13,
+      "calinski_harabasz_std": 0.04
+    },
+    "10": {
+      "k": 10,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.9484
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.941
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.9795
+        }
+      ],
+      "mean_pairwise_ari": 0.9563,
+      "std_pairwise_ari": 0.0167,
+      "min_pairwise_ari": 0.941,
+      "silhouette_mean": 0.0246,
+      "silhouette_std": 0.0002,
+      "davies_bouldin_mean": 4.3028,
+      "davies_bouldin_std": 0.0044,
+      "calinski_harabasz_mean": 120.69,
+      "calinski_harabasz_std": 0.06
+    },
+    "11": {
+      "k": 11,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.9314
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.7432
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.7273
+        }
+      ],
+      "mean_pairwise_ari": 0.8006,
+      "std_pairwise_ari": 0.0927,
+      "min_pairwise_ari": 0.7273,
+      "silhouette_mean": 0.0242,
+      "silhouette_std": 0.0003,
+      "davies_bouldin_mean": 4.1893,
+      "davies_bouldin_std": 0.0083,
+      "calinski_harabasz_mean": 113.29,
+      "calinski_harabasz_std": 0.1
+    },
+    "12": {
+      "k": 12,
+      "seeds": [
+        21,
+        42,
+        123
+      ],
+      "n_samples": 6316,
+      "pairwise_ari": [
+        {
+          "seed_a": 21,
+          "seed_b": 42,
+          "ari": 0.759
+        },
+        {
+          "seed_a": 21,
+          "seed_b": 123,
+          "ari": 0.7142
+        },
+        {
+          "seed_a": 42,
+          "seed_b": 123,
+          "ari": 0.7699
+        }
+      ],
+      "mean_pairwise_ari": 0.7477,
+      "std_pairwise_ari": 0.0241,
+      "min_pairwise_ari": 0.7142,
+      "silhouette_mean": 0.0227,
+      "silhouette_std": 0.0003,
+      "davies_bouldin_mean": 4.1172,
+      "davies_bouldin_std": 0.0128,
+      "calinski_harabasz_mean": 106.71,
+      "calinski_harabasz_std": 0.2
+    }
+  },
+  "execution_timestamp": "2026-12-03 05:35:32 UTC"
+}

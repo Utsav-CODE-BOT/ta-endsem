@@ -1,0 +1,165 @@
+{
+  "experiment_name": "Enhanced_Full_Sentiment_Baseline_Comparison",
+  "execution_timestamp": "2026-12-03 05:36:55 UTC",
+  "environment": {
+    "python_version": "3.11.9",
+    "torch_version": "2.14.0+cpu",
+    "cuda_available": false,
+    "device": "cpu"
+  },
+  "training_distinction_note": "TF-IDF + Logistic Regression was trained and tuned on the in-domain airline training split (N=11305), whereas CardiffNLP Twitter-RoBERTa was evaluated zero-shot without airline fine-tuning. Both models were scored on the identical held-out test records.",
+  "split_summary": {
+    "raw_records": 14640,
+    "valid_deduplicated_total": 14132,
+    "train_count": 11305,
+    "test_count": 2827,
+    "evaluated_identical_test_count": 2827,
+    "random_seed": 42
+  },
+  "models": {
+    "tfidf_logistic_regression": {
+      "attempted_inferences": 2827,
+      "successful_inferences": 2827,
+      "failed_inferences": 0,
+      "inference_success_rate": 1.0,
+      "correct_predictions": 2266,
+      "incorrect_predictions": 561,
+      "accuracy": 0.8016,
+      "accuracy_95_ci": [
+        0.7867,
+        0.815
+      ],
+      "macro_precision": 0.737,
+      "macro_recall": 0.7548,
+      "macro_f1": 0.7452,
+      "macro_f1_95_ci": [
+        0.7257,
+        0.7631
+      ],
+      "weighted_f1": 0.8046,
+      "class_metrics": {
+        "negative": {
+          "precision": 0.8979,
+          "recall": 0.8597,
+          "f1_score": 0.8784,
+          "support": 1811
+        },
+        "neutral": {
+          "precision": 0.6097,
+          "recall": 0.6707,
+          "f1_score": 0.6388,
+          "support": 580
+        },
+        "positive": {
+          "precision": 0.7033,
+          "recall": 0.7339,
+          "f1_score": 0.7183,
+          "support": 436
+        }
+      },
+      "confusion_matrix": {
+        "negative": {
+          "negative": 1557,
+          "neutral": 181,
+          "positive": 73
+        },
+        "neutral": {
+          "negative": 129,
+          "neutral": 389,
+          "positive": 62
+        },
+        "positive": {
+          "negative": 48,
+          "neutral": 68,
+          "positive": 320
+        }
+      },
+      "classes": [
+        "negative",
+        "neutral",
+        "positive"
+      ],
+      "inference_runtime_seconds": 0.1181,
+      "train_tune_runtime_seconds": 36.001,
+      "best_params": {
+        "ngram_range": [
+          1,
+          2
+        ],
+        "C": 2.0,
+        "class_weight": "balanced",
+        "min_df": 2,
+        "max_features": 20000,
+        "sublinear_tf": true
+      },
+      "best_cv_macro_f1": 0.7325,
+      "vocab_size": 20000
+    },
+    "twitter_roberta_pretrained": {
+      "attempted_inferences": 2827,
+      "successful_inferences": 2827,
+      "failed_inferences": 0,
+      "inference_success_rate": 1.0,
+      "correct_predictions": 2326,
+      "incorrect_predictions": 501,
+      "accuracy": 0.8228,
+      "accuracy_95_ci": [
+        0.8093,
+        0.8362
+      ],
+      "macro_precision": 0.7534,
+      "macro_recall": 0.795,
+      "macro_f1": 0.7697,
+      "macro_f1_95_ci": [
+        0.7523,
+        0.7871
+      ],
+      "weighted_f1": 0.8246,
+      "class_metrics": {
+        "negative": {
+          "precision": 0.9254,
+          "recall": 0.8702,
+          "f1_score": 0.897,
+          "support": 1811
+        },
+        "neutral": {
+          "precision": 0.6401,
+          "recall": 0.6224,
+          "f1_score": 0.6311,
+          "support": 580
+        },
+        "positive": {
+          "precision": 0.6946,
+          "recall": 0.8922,
+          "f1_score": 0.7811,
+          "support": 436
+        }
+      },
+      "confusion_matrix": {
+        "negative": {
+          "negative": 1576,
+          "neutral": 169,
+          "positive": 66
+        },
+        "neutral": {
+          "negative": 114,
+          "neutral": 361,
+          "positive": 105
+        },
+        "positive": {
+          "negative": 13,
+          "neutral": 34,
+          "positive": 389
+        }
+      },
+      "classes": [
+        "negative",
+        "neutral",
+        "positive"
+      ],
+      "inference_runtime_seconds": 0.0,
+      "newly_inferred_count": 0,
+      "used_cache_count": 2827
+    }
+  }
+}

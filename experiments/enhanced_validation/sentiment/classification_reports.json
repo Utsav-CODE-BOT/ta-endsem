@@ -1,0 +1,164 @@
+{
+  "tfidf_logistic_regression": {
+    "best_params": {
+      "ngram_range": [
+        1,
+        2
+      ],
+      "C": 2.0,
+      "class_weight": "balanced",
+      "min_df": 2,
+      "max_features": 20000,
+      "sublinear_tf": true
+    },
+    "cv_trials": [
+      {
+        "ngram_range": [
+          1,
+          1
+        ],
+        "C": 1.0,
+        "class_weight": "none",
+        "cv_macro_f1_mean": 0.7017,
+        "cv_macro_f1_std": 0.0034
+      },
+      {
+        "ngram_range": [
+          1,
+          2
+        ],
+        "C": 0.5,
+        "class_weight": "none",
+        "cv_macro_f1_mean": 0.6378,
+        "cv_macro_f1_std": 0.0064
+      },
+      {
+        "ngram_range": [
+          1,
+          2
+        ],
+        "C": 1.0,
+        "class_weight": "none",
+        "cv_macro_f1_mean": 0.6789,
+        "cv_macro_f1_std": 0.0049
+      },
+      {
+        "ngram_range": [
+          1,
+          2
+        ],
+        "C": 2.0,
+        "class_weight": "none",
+        "cv_macro_f1_mean": 0.7003,
+        "cv_macro_f1_std": 0.0045
+      },
+      {
+        "ngram_range": [
+          1,
+          2
+        ],
+        "C": 5.0,
+        "class_weight": "none",
+        "cv_macro_f1_mean": 0.7126,
+        "cv_macro_f1_std": 0.0037
+      },
+      {
+        "ngram_range": [
+          1,
+          2
+        ],
+        "C": 1.0,
+        "class_weight": "balanced",
+        "cv_macro_f1_mean": 0.7305,
+        "cv_macro_f1_std": 0.0034
+      },
+      {
+        "ngram_range": [
+          1,
+          2
+        ],
+        "C": 2.0,
+        "class_weight": "balanced",
+        "cv_macro_f1_mean": 0.7325,
+        "cv_macro_f1_std": 0.0026
+      }
+    ],
+    "class_metrics": {
+      "negative": {
+        "precision": 0.8979,
+        "recall": 0.8597,
+        "f1_score": 0.8784,
+        "support": 1811
+      },
+      "neutral": {
+        "precision": 0.6097,
+        "recall": 0.6707,
+        "f1_score": 0.6388,
+        "support": 580
+      },
+      "positive": {
+        "precision": 0.7033,
+        "recall": 0.7339,
+        "f1_score": 0.7183,
+        "support": 436
+      }
+    },
+    "confusion_matrix": {
+      "negative": {
+        "negative": 1557,
+        "neutral": 181,
+        "positive": 73
+      },
+      "neutral": {
+        "negative": 129,
+        "neutral": 389,
+        "positive": 62
+      },
+      "positive": {
+        "negative": 48,
+        "neutral": 68,
+        "positive": 320
+      }
+    }
+  },
+  "twitter_roberta_pretrained": {
+    "model_name": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+    "class_metrics": {
+      "negative": {
+        "precision": 0.9254,
+        "recall": 0.8702,
+        "f1_score": 0.897,
+        "support": 1811
+      },
+      "neutral": {
+        "precision": 0.6401,
+        "recall": 0.6224,
+        "f1_score": 0.6311,
+        "support": 580
+      },
+      "positive": {
+        "precision": 0.6946,
+        "recall": 0.8922,
+        "f1_score": 0.7811,
+        "support": 436
+      }
+    },
+    "confusion_matrix": {
+      "negative": {
+        "negative": 1576,
+        "neutral": 169,
+        "positive": 66
+      },
+      "neutral": {
+        "negative": 114,
+        "neutral": 361,
+        "positive": 105
+      },
+      "positive": {
+        "negative": 13,
+        "neutral": 34,
+        "positive": 389
+      }
+    }
+  }
+}

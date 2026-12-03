@@ -1,0 +1,13 @@
+tweet_id,text_redacted,ground_truth,logreg_prediction,roberta_prediction,error_category,interpretation
+570300248553349120,"@mention Really missed a prime opportunity for Men Without Hats parody, there.",neutral,negative,negative,Negation,Polarity hinges on negation scope or negative construction
+570299953286942721,"@mention Well, I didn't..but NOW I DO! :-D",positive,neutral,positive,Negation,Polarity hinges on negation scope or negative construction
+569884551712886785,@mention called your service line and was hung up on. This is awesome. #sarcasm,negative,negative,positive,Sarcasm / Irony Cue,Positive surface expression conveying a negative complaint
+568850967673896960,@mention husband and I ordered three drinks via my screen and they never came. Awesome!,negative,positive,positive,Sarcasm / Irony Cue,Positive surface expression conveying a negative complaint
+569987622484848640,"@mention @mention @mention all are great , but I have to go with #CarrieUnderwood 😍👌",neutral,positive,positive,Mixed Positive & Negative,Contrasting positive acknowledgment and operational complaint
+569891436100874241,@mention how's a direct flight FLL->SFO have unexpected layover in Vegas 4 fuel yet peeps next to me bought for Vegas flight. #sneaky,negative,neutral,negative,Mixed Positive & Negative,Contrasting positive acknowledgment and operational complaint
+569318130356502528,😎 RT @mention: You’ve met your match. Got status on another airline? Upgrade (+restr):,positive,neutral,positive,Airline Terminology,Domain jargon with sentiment dependent on operational context
+569110766235877376,@mention love the 90s music blasting at gate in #Boston while waiting for flight to #SanFrancisco. Only if I could get an iced coffee!,positive,negative,positive,Airline Terminology,Domain jargon with sentiment dependent on operational context
+569911218942517248,@mention why is flight 345 redirected?,neutral,neutral,negative,Short / Context-Dependent,Minimal lexical context makes polarity sensitive to implicit tone
+569303931916038144,@mention you suck!,negative,positive,negative,Short / Context-Dependent,Minimal lexical context makes polarity sensitive to implicit tone
+570076792993611776,@mention this is great news! America could start flights to Hawaii by end of year via @mention,positive,neutral,positive,Ambiguous / Borderline Sentiment,Factual or mild wording near neutral/negative/positive boundary
+570033593394667521,"@mention View of downtown Los Angeles, the Hollywood Sign, and beyond that rain in the mountains!",positive,positive,neutral,Ambiguous / Borderline Sentiment,Factual or mild wording near neutral/negative/positive boundary
