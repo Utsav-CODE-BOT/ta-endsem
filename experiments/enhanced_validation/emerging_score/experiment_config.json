@@ -1,0 +1,60 @@
+{
+  "execution_timestamp": "2026-12-03 08:00:25 UTC",
+  "random_seed": 42,
+  "real_dataset": "data/samples/airline_sample_1000.csv",
+  "real_valid_records": 999,
+  "n_clusters": 6,
+  "weight_scenarios": {
+    "Default": {
+      "growth": 0.3,
+      "volume": 0.2,
+      "recentness": 0.2,
+      "negative_sentiment": 0.2,
+      "cluster_coherence": 0.1
+    },
+    "Equal weights": {
+      "growth": 0.2,
+      "volume": 0.2,
+      "recentness": 0.2,
+      "negative_sentiment": 0.2,
+      "cluster_coherence": 0.2
+    },
+    "Growth-focused": {
+      "growth": 0.45,
+      "volume": 0.15,
+      "recentness": 0.15,
+      "negative_sentiment": 0.15,
+      "cluster_coherence": 0.1
+    },
+    "Volume-focused": {
+      "growth": 0.15,
+      "volume": 0.45,
+      "recentness": 0.15,
+      "negative_sentiment": 0.15,
+      "cluster_coherence": 0.1
+    },
+    "Sentiment-focused": {
+      "growth": 0.15,
+      "volume": 0.15,
+      "recentness": 0.15,
+      "negative_sentiment": 0.45,
+      "cluster_coherence": 0.1
+    },
+    "Temporal-focused": {
+      "growth": 0.35,
+      "volume": 0.15,
+      "recentness": 0.3,
+      "negative_sentiment": 0.1,
+      "cluster_coherence": 0.1
+    },
+    "No growth": {
+      "growth": 0.0,
+      "volume": 0.3,
+      "recentness": 0.25,
+      "negative_sentiment": 0.3,
+      "cluster_coherence": 0.15
+    }
+  },
+  "n_perturbations": 200,
+  "controlled_scenarios": 10
+}

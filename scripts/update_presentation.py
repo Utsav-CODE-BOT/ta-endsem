@@ -347,16 +347,51 @@ def main():
     _add_textbox(
         s8, 0.80, end_y8 + 0.16, 11.75, 0.50,
         "Safeguards: Requires ≥5 valid timestamps & ≥50% coverage (else TEMPORAL_UNAVAILABLE)  |  "
-        "Atomic SQLite rollback  |  66 passing automated pytest tests.",
+        "CORS allowlist enforced  |  78 passing automated pytest tests.",
         pt=12.6, color=MUTED_TEXT,
     )
 
-    # 6. Slide 9: Spacing between label and description
+    # 6. Slide 9: EmergingScore Weights, Sensitivity & Controlled Surge Validation
     s9 = _find_slide_by_title(prs, "EmergingScore")
-    s9.shapes[41].left = Inches(0.85)
-    s9.shapes[41].width = Inches(2.25)
-    s9.shapes[42].left = Inches(3.22)
-    s9.shapes[42].width = Inches(9.25)
+    _clear_body_shapes(s9)
+    _setup_content_chrome(
+        s9,
+        "EmergingScore and Evidence Logic",
+        "Weighted prioritization (5 signals), sensitivity & surge checks",
+        9,
+    )
+    _add_textbox(
+        s9, 0.82, 1.92, 11.75, 0.34,
+        "Score = 0.30 Growth (sigmoid, 0%→0.50) + 0.20 Volume + 0.20 Recentness + 0.20 Neg. Sentiment + 0.10 Coherence",
+        pt=13.4, bold=True, color=DARK_TEXT,
+    )
+    end_y9 = _draw_styled_table(
+        s9,
+        x=0.82,
+        top=2.30,
+        col_widths=[2.50, 1.15, 8.05],
+        headers=["Signal / Guardrail", "Weight", "Operational Meaning & Sensitivity / Surge Findings"],
+        rows=[
+            ["Growth rate", "30%", "Logistic surge rate over baseline (0%→0.50 floor = +0.15 score baseline)"],
+            ["Issue volume", "20%", "Log-scaled cluster share; high-volume stable control stays Rank #5 (0.5915)"],
+            ["Recentness", "20%", "Recent-window share; pairs with Growth to detect #1 sudden surge (0.7550)"],
+            ["Neg. sentiment", "20%", "Cluster negative polarity fraction; shifts Top-1 only under heavy 45% bias"],
+            ["Cluster coherence", "10%", "Empirical c-TF-IDF tightness; separated from HIGH/LOW_SAMPLE_SUPPORT"],
+        ],
+        header_h=0.40,
+        row_h=0.46,
+        hdr_pt=12.6,
+        cell_pt=11.8,
+    )
+    _add_rect(s9, 0.82, end_y9 + 0.14, 11.70, 1.62, fill_rgb=ROW_ALT, line_rgb=LINE_GRAY)
+    _add_textbox(
+        s9, 0.94, end_y9 + 0.20, 11.46, 1.50,
+        "Verified Sensitivity & Controlled Synthetic Validation (Seed = 42, Production Weights Preserved):\n"
+        "• 7 Weight Scenarios + 200 Dirichlet Perturbations (N=999 airline issues): Mean Spearman ρ = 0.9774 (min 0.8286), Top-3 overlap = 1.00.\n"
+        "• 10 Controlled Synthetic Scenarios (3 injected surges vs 7 controls/guardrails): Default detects Top-1 surge (P@3 = R@3 = 0.67 vs Raw Volume 0.33);\n"
+        "  Missing/Sparse timestamps trigger TEMPORAL_UNAVAILABLE / SPARSE_DATA guardrails cleanly. (Synthetic validation ≠ real outage accuracy.)",
+        pt=11.4, color=DARK_TEXT,
+    )
 
     # 7. Slide 10: Dataset roles and expanded held-out splits
     s10 = _find_slide_by_title(prs, "Data Description")
@@ -469,10 +504,10 @@ def main():
         cell_pt=12.2,
     )
     _add_textbox(
-        s_res, 0.80, 3.82, 5.75, 0.56,
-        "Legacy N=498 internal: SBERT+SVD-10 Sil. 0.0384 vs. TF-IDF 0.0176.\n"
-        "Default K=6 kept (stability 0.642); K=4 peak internal; K=5/9/10 ARI ≥ 0.948.",
-        pt=10.6, color=MUTED_TEXT,
+        s_res, 0.80, 3.80, 5.75, 0.54,
+        "• Default K=6 kept (stability 0.642; K=4 peak internal; K=5/9/10 ≥ 0.948).\n"
+        "• EmergingScore: ρ=0.9774; surge P@3=0.67; stance human eval pending.",
+        pt=10.2, color=MUTED_TEXT,
     )
     clust_fig = os.path.join(FIG_PREVIEW, "enhanced_clustering_validation.png")
     with Image.open(clust_fig) as im:
@@ -585,18 +620,18 @@ def main():
     _add_textbox(s_disc, 0.85, 1.98, 11.65, 0.36, "Interpretation of Verified Results", pt=16.5, bold=True, color=DARK_TEXT)
     _add_textbox(
         s_disc, 1.00, 2.38, 11.40, 1.48,
-        "• Contextual embeddings outperform TF-IDF on both N=498 internal structure and N=1,580 held-out external alignment (NMI 0.1618–0.1650 vs. 0.1138); Raw SBERT edges out SVD-10 slightly while SVD compresses clustering dims (384→10).\n"
-        "• Zero-shot Twitter-RoBERTa outperforms an in-domain 3-fold-CV Logistic Regression baseline on N=2,827 test records (82.28% vs. 80.16%, McNemar p = 0.0176), whereas LogReg provides higher neutral recall (0.6707 vs. 0.6224) at 1,860× faster CPU inference.\n"
-        "• Evidence guardrails (A5) and BH-FDR pruning (A4) limit unsupported root-cause claims by abstaining when text lacks factor confirmation.",
-        pt=13.8, color=DARK_TEXT,
+        "• Contextual embeddings outperform TF-IDF on N=1,580 held-out labels (NMI 0.1618–0.1650 vs. 0.1138); Raw SBERT edges out SVD-10 while SVD cuts clustering dims (384→10).\n"
+        "• Zero-shot Twitter-RoBERTa beats 3-fold-CV LogReg on N=2,827 test tweets (82.28% vs. 80.16%, McNemar p=0.0176); LogReg keeps higher neutral recall (0.6707 vs. 0.6224).\n"
+        "• Weight sensitivity confirms robust EmergingScore rankings (ρ=0.9774) and synthetic surge/guardrail behavior (Top-1, P@3=0.67), while CORS allowlist & 78 pytest tests harden the API.",
+        pt=13.2, color=DARK_TEXT,
     )
-    _add_textbox(s_disc, 0.85, 4.02, 11.65, 0.36, "Methodological Limitations", pt=16.5, bold=True, color=DARK_TEXT)
+    _add_textbox(s_disc, 0.85, 4.00, 11.65, 0.36, "Methodological Limitations & Governance Boundaries", pt=16.5, bold=True, color=DARK_TEXT)
     _add_textbox(
-        s_disc, 1.00, 4.42, 11.40, 2.05,
-        "• Single-label complaint annotations (negativereason) over multi-issue tweets and class imbalance limit hard K-Means NMI/ARI to modest levels (~0.16 / 0.13); default K=6 trades lower stability (0.642) for finer granularity than K=5 (0.968).\n"
-        "• No independent human-labeled stance or real incident-onset timestamps exist in the corpus; Fisher exact / BH-FDR factors report statistical candidate associations, never verified causal proof.\n"
-        "• Historical A0–A6 ablations consume supplied sentiment labels; external generalization beyond English airline tweets requires real non-airline validation (SaaS is synthetic).",
-        pt=13.8, color=DARK_TEXT,
+        s_disc, 1.00, 4.40, 11.40, 2.15,
+        "• Heuristic EmergingScore weights map 0% growth to 0.50 (+0.15 baseline) and depend on synthetic scenarios for surge benchmarking—not real-world outage logs.\n"
+        "• Evidence stance lacks independent human labels: a 100-item blind annotation set is prepared (NOT RUN — AWAITING HUMAN ANNOTATIONS); Fisher/BH-FDR yields statistical hypotheses, never causal proof.\n"
+        "• Modest clustering NMI/ARI (~0.16/0.13) reflects single-label annotations; K=6 trades stability (0.642) for granularity. Formal MIT licensing awaits team sign-off; local demo requires auth for public use.",
+        pt=13.0, color=DARK_TEXT,
     )
 
     # 12. Slide 15: References
@@ -633,13 +668,13 @@ def main():
         "Research Gap: Walk row-by-row through the 4 limitations solved and stress causal discipline: candidate associations, not verified causal proof.",
         "Objectives: Summarize the 6 measurable engineering and research objectives from traceable ingestion to web UI and ablation validation.",
         "Architecture Flow: Explain that upstream ingestion/clustering branches cleanly into Branch A (Temporal Analysis independent of sentiment + Sentiment/Volume -> EmergingScore) and Branch B (Aspects/Metadata -> Fisher/Lift/NPMI -> BH-FDR -> Candidate Factors -> Evidence Stance), both published via atomic AnalysisSnapshot to FastAPI/SQLite and React.",
-        "Methodology & Implementation: Walk through the 6 layers and highlight guardrails—temporal analysis requires >=5 valid timestamps and >=50% coverage (else TEMPORAL_UNAVAILABLE), atomic SQLite rollback, immutable snapshot isolation, and 66 passing automated pytest tests.",
-        "EmergingScore Logic: Explain the 5 normalized signals (0.30 growth + 0.20 volume + 0.20 recentness + 0.20 negative sentiment + 0.10 coherence) and separate Sample Support counts from operational priority.",
-        "Data Description: Clarify all dataset splits—999 valid airline UI demo; 498 legacy A0-A6 slice; 7,896 substantive negative tweets (6,316 train / 1,580 held-out eval) for clustering validation; 14,132 deduplicated tweets (11,305 train / 2,827 held-out test) for LogReg vs RoBERTa; 120 legacy sentiment reference; and 500 synthetic SaaS entries for cross-domain UI demo only.",
+        "Methodology & Implementation: Walk through the 6 layers and highlight guardrails—temporal analysis requires >=5 valid timestamps and >=50% coverage (else TEMPORAL_UNAVAILABLE), atomic SQLite rollback, explicit env-configurable CORS allowlist (credentials disabled), and 78 passing automated pytest tests.",
+        "EmergingScore Logic: Explain (1) Why EmergingScore blends 5 weighted signals (0.30 growth + 0.20 volume + 0.20 recentness + 0.20 negative sentiment + 0.10 coherence) rather than raw volume or sentiment alone, and note zero-growth sigmoid maps 0% to 0.50 (+0.15 floor). (2) What happens when weights change: across 7 scenarios and 200 Dirichlet perturbations on the real N=999 airline issues, rankings stay highly consistent (mean Spearman rho=0.9774, Top-3 overlap 1.00), shifting Top-1 only if growth is zeroed out or sentiment weighted at 45%. (3) Controlled synthetic surge scenarios: 10 deterministic scenarios (3 injected surges vs 7 controls/guardrails) test Top-1 surge detection, Precision@3/Recall@3 (0.67 for Default vs 0.33 Raw Volume because sparse 4-item noise is quarantined by SPARSE_DATA / LOW_SAMPLE_SUPPORT flags), and verify missing timestamps safely return TEMPORAL_UNAVAILABLE. (4) Stance verification classifies quotes relative to a specific candidate factor into SUPPORTING/CONTRADICTING/NEUTRAL/UNCERTAIN; even a supporting quote is NOT causal proof without intervention verification.",
+        "Data Description: Clarify all dataset splits—999 valid airline UI demo; 498 legacy A0-A6 slice; 7,896 substantive negative tweets (6,316 train / 1,580 held-out eval) for clustering validation; 14,132 deduplicated tweets (11,305 train / 2,827 held-out test) for LogReg vs RoBERTa; 100 blind evidence-stance items prepared awaiting human review; and 500 synthetic SaaS entries for cross-domain UI demo only.",
         "Application Interface: Point to the cropped live Overview Console (999 airline records, 7-emotion cosine anchors) and Root-Cause Investigation page (Lift/NPMI/BH-FDR, NetworkX graph, and non-causal guardrail banner).",
-        "Results & Analysis: Cover all viva defense points clearly: (1) Why original silhouette (~0.03) is low: normalized 384-D embeddings concentrate on a continuous hypersphere where single tweets combine multiple issues (delayed flight + gate agent + rebooking), not pipeline failure. (2) What NMI (0.1618-0.1650) and ARI (0.1265-0.1309) measure on held-out N=1,580 K=6: agreement with unseen human negativereason categories, clearly beating TF-IDF (0.1138 / 0.0356); note Raw SBERT edges out SVD-10 slightly while SVD cuts clustering dims 384->10. (3) Why K=6 stays the default: K=4 peaks internally, K=5 (0.968) and K=9/10 (>=0.948) have higher stability, whereas K=6 retains continuity and practical granularity. (4) Why LogReg (N=11,305 train, 3-fold CV, balanced) is a fair in-domain supervised baseline against strictly zero-shot Twitter-RoBERTa on identical N=2,827 held-out tweets. (5) Why RoBERTa's +2.12pp accuracy (82.28% vs 80.16%) and +0.0246 Macro-F1 gain are statistically significant under paired 5,000-bootstrap CIs and McNemar exact test (p=0.0176) despite overlapping individual CIs, plus uncached CPU latency (213.2s RoBERTa vs 0.115s LogReg). (6) Neutral recall is higher for in-domain LogReg (0.6707 vs 0.6224), while RoBERTa leads on positive F1 (0.7811 vs 0.7183). (7) Emphasize that Fisher/BH-FDR factors are candidate associations, not causal proof.",
+        "Results & Analysis: Cover all viva defense points clearly: (1) Low ~0.03 silhouette reflects multi-topic overlap on a 384-D hypersphere; held-out K=6 N=1,580 NMI (0.1618-0.1650) and ARI (0.1265-0.1309) clearly beat TF-IDF (0.1138 / 0.0356), with K=6 retained alongside higher-stability K=5/9/10. (2) On N=2,827 held-out tweets, zero-shot RoBERTa (82.28%, Macro-F1 0.7697) significantly beats in-domain 3-fold-CV LogReg (80.16%, 0.7452) on paired bootstrap and McNemar exact test (p=0.0176), while LogReg retains higher neutral recall (0.6707 vs 0.6224) and 1,860x faster warm CPU speed. (3) Highlight Precision@3/Recall@3 (0.67) in controlled synthetic surge validation vs Raw Volume (0.33), noting synthetic tests never prove real-world outage recall. (4) State clearly that the 100-item human stance evaluation is prepared blind and awaits human labeling (no fabricated stance scores).",
         "Ablation Study (A0-A6): Explain rank displacement on the legacy N=498 slice (A1 shifts up to 2 spots; A3 shifts 1), FDR pruning (3->2 factors in A4), and the A5 chart showing 8 of 14 naive quotes abstained when checking candidate factor 'delay'.",
-        "Discussion & Limitations: Be transparent—modest NMI/ARI (~0.16/0.13) reflect single-label human annotations on overlapping issues; K=6 vs K=5/9/10 stability tradeoff; zero-shot RoBERTa sarcasm/neutral limits vs fast in-domain LogReg; no incident-onset timestamps or human stance labels; SaaS is synthetic; statistical association is never causal proof.",
+        "Discussion & Limitations: Summarize remaining limitations honestly—heuristic EmergingScore weights (zero-growth 0.50 floor), controlled synthetic surge tests are not real-world incident logs, 100-item evidence stance awaits genuine human annotation (what human review establishes is inter-annotator Cohen's kappa and factor-level stance precision/recall), candidate factors show association not causation, MIT licensing awaits team approval, and CORS hardening does not replace authentication on public servers.",
         "References: Acknowledge all foundational papers, the CardiffNLP sentiment model, Kaggle dataset, scikit-learn, and the reproducible GitHub repository.",
     ]
     assert len(prs.slides) == 15, f"Expected 15 slides, found {len(prs.slides)}"

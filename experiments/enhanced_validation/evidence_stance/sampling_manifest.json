@@ -1,0 +1,18 @@
+{
+  "creation_timestamp": "2026-12-03 08:04:25 UTC",
+  "source_dataset": "data/raw/airline_customer_feedback.csv",
+  "pool_records_inspected": 1773,
+  "total_sampled_examples": 100,
+  "random_seed": 42,
+  "sampling_strategy": "Stratified by predicted stance class and distributed across 6 discovered K-Means issue clusters and mined/top-term candidate factors. Stratified quotas deliberately alter natural class prevalence and must not be presented as natural production class prevalence.",
+  "predicted_stance_distribution_in_sample": {
+    "UNCERTAIN": 25,
+    "NEUTRAL": 25,
+    "CONTRADICTING": 25,
+    "SUPPORTING": 25
+  },
+  "unique_issues_covered": 6,
+  "unique_factors_covered": 18,
+  "pii_redaction": "@user handles replaced with @mention; raw usernames omitted from annotation files.",
+  "human_annotation_status": "PENDING \u2014 annotator_1_label, annotator_2_label, and adjudicated_label are intentionally blank."
+}

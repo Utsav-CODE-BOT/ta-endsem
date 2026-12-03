@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688.svg)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB.svg)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6.svg)](https://www.typescriptlang.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: Pending Approval](https://img.shields.io/badge/License-Pending_Team_Approval-lightgrey.svg)](#8-license-security-scope--third-party-attribution)
 
 > **VoiceMiner** is an enterprise-grade, research-oriented Natural Language Processing (NLP) platform that analyzes heterogeneous customer-generated text to discover semantic issue clusters, track temporal velocity, detect emerging issues, and mine evidence-grounded candidate root causes.
 
@@ -162,7 +162,7 @@ All metrics below reflect **actual, measured experimental results** generated fr
 - **Backend:** Python 3.11+, FastAPI, SQLAlchemy, Pydantic v2, SQLite / PostgreSQL.
 - **NLP / ML:** PyTorch, Sentence-Transformers (`all-MiniLM-L6-v2`), Hugging Face Transformers (`cardiffnlp/twitter-roberta-base-sentiment-latest`), scikit-learn, NetworkX, SciPy, pandas, NumPy.
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Recharts.
-- **Testing:** Pytest (52 unit, integration, and concurrency tests passing).
+- **Testing:** Pytest (verified regression suite under `backend/tests/`; see [`experiments/enhanced_validation/TEST_EXECUTION_REPORT.md`](./experiments/enhanced_validation/TEST_EXECUTION_REPORT.md)).
 
 ---
 
@@ -192,18 +192,25 @@ pip install -r requirements.txt
 
 ### 2. Run Tests & Empirical Experiments
 ```bash
-# Run complete test suite (52 passing unit, integration, and concurrency tests)
+# Run complete test suite
 pytest backend/tests -v
 
-# Run research benchmark evaluations (RQ1 - RQ5)
-python run_experiments.py
+# Run enhanced validation benchmarks
+python scripts/run_clustering_validation.py
+python scripts/run_full_sentiment_evaluation.py
+python scripts/run_paired_and_runtime_benchmark.py
 ```
 
-### 3. Start Backend Server
+### 3. Configure CORS & Start Backend Server
+By default, CORS permits local development origins only (`http://localhost:3000`, `http://127.0.0.1:3000`, `http://localhost:5173`, `http://127.0.0.1:5173`) with credentials disabled (`CORS_ALLOW_CREDENTIALS=false`). Override explicitly via environment variables if needed:
 ```bash
-python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
+# Optional explicit origin allowlist (comma-separated, no wildcards)
+# CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-API Documentation available at: `http://localhost:8000/docs`
+API Documentation available at: `http://127.0.0.1:8000/docs`
+
+> **Deployment & Authentication Notice:** VoiceMiner is an academic local research prototype and does not implement user authentication, authorization, or tenant isolation. Restricting CORS origins prevents arbitrary browser cross-origin reads, **but CORS is not a substitute for authentication**. Never expose unauthenticated endpoints containing private customer feedback on a public server without adding proper authentication, authorization, TLS, and data-access controls.
 
 ### 4. Start Frontend Application
 In a separate terminal:
@@ -233,6 +240,17 @@ Open your browser at `http://localhost:3000`.
 
 ---
 
-## 8. License & Academic Attribution
+## 8. License, Security Scope & Third-Party Attribution
 
-This project is licensed under the MIT License. Developed as a research-grade Customer Voice Intelligence platform adhering to strict empirical standards and causal distinction.
+### Licensing Status (Team 21 Original Code)
+- **Current Status (`2026`):** Formal MIT open-source licensing is **PENDING formal contributor authorization** from all Team 21 authors (*Tholeti Rishhav Sayyi*, *Utsav D*, *Busireddy Lakshmi Narasimha Reddy*). No root `LICENSE` file is bundled until all authors explicitly approve the grant and designated copyright holder block.
+- Pending explicit MIT sign-off, original VoiceMiner source code is shared solely for academic evaluation at Amrita Vishwa Vidyapeetham; third-party dependencies and datasets remain governed strictly by their respective upstream licenses below.
+
+### Separate Third-Party Attribution
+An eventual MIT release of Team 21's original code applies **only** to original project source code and does not alter or supersede upstream terms for external models, libraries, or datasets:
+- **Sentence-Transformers (`all-MiniLM-L6-v2`):** UKPLab / Hugging Face (`Apache-2.0`).
+- **Pretrained Sentiment Model (`cardiffnlp/twitter-roberta-base-sentiment-latest`):** Cardiff NLP (Hugging Face model card).
+- **Hugging Face `transformers` & PyTorch:** Apache-2.0 / BSD-style upstream licenses.
+- **scikit-learn, SciPy, NumPy, pandas, NetworkX:** BSD-3-Clause / NumFOCUS upstream licenses.
+- **FastAPI, SQLAlchemy, Pydantic, React, Vite, Tailwind CSS:** MIT upstream licenses.
+- **Twitter US Airline Sentiment Dataset:** CrowdFlower / Kaggle public benchmark corpus (`airline_customer_feedback.csv`), attributed solely to its original creators for academic research use.

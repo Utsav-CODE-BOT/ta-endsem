@@ -1,0 +1,11 @@
+{
+  "status": "NOT RUN \u2014 AWAITING HUMAN ANNOTATIONS",
+  "fabricated_scores": false,
+  "total_annotation_items": 100,
+  "completed_annotator_1_count": 0,
+  "completed_annotator_2_count": 0,
+  "completed_adjudicated_count": 0,
+  "missing_adjudicated_count": 100,
+  "evaluated_at": "2026-12-03 08:04:25 UTC",
+  "blocker": "Human reviewers have not yet populated adjudicated_label in annotation_template.csv."
+}

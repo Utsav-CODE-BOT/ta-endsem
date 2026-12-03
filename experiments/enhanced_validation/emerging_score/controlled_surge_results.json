@@ -1,0 +1,530 @@
+{
+  "benchmark_name": "Controlled_Synthetic_Surge_Detection_Validation",
+  "disclaimer": "Synthetic benchmark strictly separated from real airline corpus evaluation. Tests temporal guardrail integrity and relative prioritization on injected surges; does not represent real-world operational detection accuracy.",
+  "random_seed": 42,
+  "n_scenarios": 10,
+  "n_injected_surges": 3,
+  "n_controls_and_guardrails": 7,
+  "scenarios": [
+    {
+      "scenario_id": 1,
+      "name": "Stable Baseline Control",
+      "category": "control_stable",
+      "is_emerging_ground_truth": false,
+      "has_timestamps": true,
+      "total_volume": 188,
+      "recent_volume": 24,
+      "baseline_volume": 164,
+      "growth_rate_pct": -12.2,
+      "latest_z_score": 0.73,
+      "z_score_anomalies": 0,
+      "cusum_change_detected": false,
+      "cusum_change_date": null,
+      "surge_probability": 0.048,
+      "data_sufficiency": "SUFFICIENT",
+      "detection_delay_periods": null,
+      "scores": {
+        "emerging_score_default": 0.5233,
+        "raw_volume_score": 0.6947,
+        "growth_only_score": 0.4695,
+        "uniform_weight_score": 0.5504,
+        "temporal_only_score": 0.2986
+      },
+      "ranks": {
+        "emerging_score_default": 6,
+        "raw_volume_score": 4,
+        "growth_only_score": 8,
+        "uniform_weight_score": 6,
+        "temporal_only_score": 7
+      }
+    },
+    {
+      "scenario_id": 2,
+      "name": "Sudden Sustained Surge",
+      "category": "injected_surge",
+      "is_emerging_ground_truth": true,
+      "has_timestamps": true,
+      "total_volume": 140,
+      "recent_volume": 56,
+      "baseline_volume": 84,
+      "growth_rate_pct": 300.0,
+      "latest_z_score": 1.55,
+      "z_score_anomalies": 2,
+      "cusum_change_detected": true,
+      "cusum_change_date": "2026-01-12",
+      "surge_probability": 1.0,
+      "data_sufficiency": "SUFFICIENT",
+      "detection_delay_periods": 0,
+      "scores": {
+        "emerging_score_default": 0.755,
+        "raw_volume_score": 0.6559,
+        "growth_only_score": 0.9526,
+        "uniform_weight_score": 0.7417,
+        "temporal_only_score": 0.6763
+      },
+      "ranks": {
+        "emerging_score_default": 1,
+        "raw_volume_score": 6,
+        "growth_only_score": 3,
+        "uniform_weight_score": 1,
+        "temporal_only_score": 3
+      }
+    },
+    {
+      "scenario_id": 3,
+      "name": "Gradual Issue Growth",
+      "category": "injected_surge",
+      "is_emerging_ground_truth": true,
+      "has_timestamps": true,
+      "total_volume": 190,
+      "recent_volume": 48,
+      "baseline_volume": 142,
+      "growth_rate_pct": 102.82,
+      "latest_z_score": 1.21,
+      "z_score_anomalies": 5,
+      "cusum_change_detected": true,
+      "cusum_change_date": "2026-01-07",
+      "surge_probability": 0.998,
+      "data_sufficiency": "SUFFICIENT",
+      "detection_delay_periods": null,
+      "scores": {
+        "emerging_score_default": 0.6487,
+        "raw_volume_score": 0.6961,
+        "growth_only_score": 0.7366,
+        "uniform_weight_score": 0.6531,
+        "temporal_only_score": 0.4946
+      },
+      "ranks": {
+        "emerging_score_default": 4,
+        "raw_volume_score": 3,
+        "growth_only_score": 4,
+        "uniform_weight_score": 3,
+        "temporal_only_score": 4
+      }
+    },
+    {
+      "scenario_id": 4,
+      "name": "Single Isolated Spike",
+      "category": "control_isolated_spike",
+      "is_emerging_ground_truth": false,
+      "has_timestamps": true,
+      "total_volume": 162,
+      "recent_volume": 19,
+      "baseline_volume": 143,
+      "growth_rate_pct": -20.28,
+      "latest_z_score": -0.4,
+      "z_score_anomalies": 1,
+      "cusum_change_detected": true,
+      "cusum_change_date": "2026-01-08",
+      "surge_probability": 0.026,
+      "data_sufficiency": "SUFFICIENT",
+      "detection_delay_periods": null,
+      "scores": {
+        "emerging_score_default": 0.5053,
+        "raw_volume_score": 0.6751,
+        "growth_only_score": 0.4495,
+        "uniform_weight_score": 0.5324,
+        "temporal_only_score": 0.2834
+      },
+      "ranks": {
+        "emerging_score_default": 8,
+        "raw_volume_score": 5,
+        "growth_only_score": 9,
+        "uniform_weight_score": 7,
+        "temporal_only_score": 8
+      }
+    },
+    {
+      "scenario_id": 5,
+      "name": "High-Volume Stable Issue",
+      "category": "control_high_volume",
+      "is_emerging_ground_truth": false,
+      "has_timestamps": true,
+      "total_volume": 818,
+      "recent_volume": 124,
+      "baseline_volume": 694,
+      "growth_rate_pct": 7.2,
+      "latest_z_score": 0.13,
+      "z_score_anomalies": 0,
+      "cusum_change_detected": false,
+      "cusum_change_date": null,
+      "surge_probability": 0.019,
+      "data_sufficiency": "SUFFICIENT",
+      "detection_delay_periods": null,
+      "scores": {
+        "emerging_score_default": 0.5915,
+        "raw_volume_score": 0.8891,
+        "growth_only_score": 0.518,
+        "uniform_weight_score": 0.6157,
+        "temporal_only_score": 0.3348
+      },
+      "ranks": {
+        "emerging_score_default": 5,
+        "raw_volume_score": 1,
+        "growth_only_score": 6,
+        "uniform_weight_score": 5,
+        "temporal_only_score": 6
+      }
+    },
+    {
+      "scenario_id": 6,
+      "name": "Low-Volume Emerging Issue",
+      "category": "injected_surge",
+      "is_emerging_ground_truth": true,
+      "has_timestamps": true,
+      "total_volume": 39,
+      "recent_volume": 20,
+      "baseline_volume": 19,
+      "growth_rate_pct": 531.58,
+      "latest_z_score": 2.67,
+      "z_score_anomalies": 2,
+      "cusum_change_detected": true,
+      "cusum_change_date": "2026-01-13",
+      "surge_probability": 1.0,
+      "data_sufficiency": "SUFFICIENT",
+      "detection_delay_periods": 0,
+      "scores": {
+        "emerging_score_default": 0.7479,
+        "raw_volume_score": 0.4889,
+        "growth_only_score": 0.9951,
+        "uniform_weight_score": 0.7274,
+        "temporal_only_score": 0.754
+      },
+      "ranks": {
+        "emerging_score_default": 2,
+        "raw_volume_score": 9,
+        "growth_only_score": 1,
+        "uniform_weight_score": 2,
+        "temporal_only_score": 1
+      }
+    },
+    {
+      "scenario_id": 7,
+      "name": "Declining Issue",
+      "category": "control_declining",
+      "is_emerging_ground_truth": false,
+      "has_timestamps": true,
+      "total_volume": 232,
+      "recent_volume": 12,
+      "baseline_volume": 220,
+      "growth_rate_pct": -67.27,
+      "latest_z_score": -2.11,
+      "z_score_anomalies": 0,
+      "cusum_change_detected": false,
+      "cusum_change_date": null,
+      "surge_probability": 0.0,
+      "data_sufficiency": "SUFFICIENT",
+      "detection_delay_periods": null,
+      "scores": {
+        "emerging_score_default": 0.4692,
+        "raw_volume_score": 0.7225,
+        "growth_only_score": 0.3379,
+        "uniform_weight_score": 0.5084,
+        "temporal_only_score": 0.1948
+      },
+      "ranks": {
+        "emerging_score_default": 10,
+        "raw_volume_score": 2,
+        "growth_only_score": 10,
+        "uniform_weight_score": 9,
+        "temporal_only_score": 10
+      }
+    },
+    {
+      "scenario_id": 8,
+      "name": "Sparse Timestamps Guardrail",
+      "category": "guardrail_sparse",
+      "is_emerging_ground_truth": false,
+      "has_timestamps": true,
+      "total_volume": 4,
+      "recent_volume": 2,
+      "baseline_volume": 2,
+      "growth_rate_pct": 500.0,
+      "latest_z_score": 4.5,
+      "z_score_anomalies": 0,
+      "cusum_change_detected": false,
+      "cusum_change_date": null,
+      "surge_probability": 0.963,
+      "data_sufficiency": "SPARSE_DATA",
+      "detection_delay_periods": null,
+      "scores": {
+        "emerging_score_default": 0.6607,
+        "raw_volume_score": 0.2133,
+        "growth_only_score": 0.9933,
+        "uniform_weight_score": 0.6313,
+        "temporal_only_score": 0.7467
+      },
+      "ranks": {
+        "emerging_score_default": 3,
+        "raw_volume_score": 10,
+        "growth_only_score": 2,
+        "uniform_weight_score": 4,
+        "temporal_only_score": 2
+      }
+    },
+    {
+      "scenario_id": 9,
+      "name": "Missing Timestamps Guardrail",
+      "category": "guardrail_missing_ts",
+      "is_emerging_ground_truth": false,
+      "has_timestamps": false,
+      "total_volume": 45,
+      "recent_volume": 0,
+      "baseline_volume": 0,
+      "growth_rate_pct": 0.0,
+      "latest_z_score": 0.0,
+      "z_score_anomalies": 0,
+      "cusum_change_detected": false,
+      "cusum_change_date": null,
+      "surge_probability": null,
+      "data_sufficiency": "TEMPORAL_UNAVAILABLE",
+      "detection_delay_periods": null,
+      "scores": {
+        "emerging_score_default": 0.4825,
+        "raw_volume_score": 0.5075,
+        "growth_only_score": 0.5,
+        "uniform_weight_score": 0.5075,
+        "temporal_only_score": 0.25
+      },
+      "ranks": {
+        "emerging_score_default": 9,
+        "raw_volume_score": 8,
+        "growth_only_score": 7,
+        "uniform_weight_score": 10,
+        "temporal_only_score": 9
+      }
+    },
+    {
+      "scenario_id": 10,
+      "name": "Low-Noise Non-Emerging Control",
+      "category": "control_low_stable",
+      "is_emerging_ground_truth": false,
+      "has_timestamps": true,
+      "total_volume": 72,
+      "recent_volume": 12,
+      "baseline_volume": 60,
+      "growth_rate_pct": 20.0,
+      "latest_z_score": -0.75,
+      "z_score_anomalies": 2,
+      "cusum_change_detected": false,
+      "cusum_change_date": null,
+      "surge_probability": 0.501,
+      "data_sufficiency": "SUFFICIENT",
+      "detection_delay_periods": null,
+      "scores": {
+        "emerging_score_default": 0.513,
+        "raw_volume_score": 0.5687,
+        "growth_only_score": 0.5498,
+        "uniform_weight_score": 0.529,
+        "temporal_only_score": 0.3583
+      },
+      "ranks": {
+        "emerging_score_default": 7,
+        "raw_volume_score": 7,
+        "growth_only_score": 5,
+        "uniform_weight_score": 8,
+        "temporal_only_score": 5
+      }
+    }
+  ],
+  "methods": {
+    "emerging_score_default": {
+      "label": "EmergingScore (Default)",
+      "top1_is_injected_surge": true,
+      "top1_rate": 1.0,
+      "precision_at_3": 0.6667,
+      "recall_at_3": 0.6667,
+      "controls_ranked_in_top3": 1,
+      "false_alert_rate_top3": 0.1429,
+      "injected_surge_ranks": {
+        "2": 1,
+        "3": 4,
+        "6": 2
+      },
+      "mean_injected_rank": 2.33,
+      "full_ranking_ids": [
+        2,
+        6,
+        8,
+        3,
+        5,
+        1,
+        10,
+        4,
+        9,
+        7
+      ]
+    },
+    "raw_volume_score": {
+      "label": "Raw Volume Baseline",
+      "top1_is_injected_surge": false,
+      "top1_rate": 0.0,
+      "precision_at_3": 0.3333,
+      "recall_at_3": 0.3333,
+      "controls_ranked_in_top3": 2,
+      "false_alert_rate_top3": 0.2857,
+      "injected_surge_ranks": {
+        "2": 6,
+        "3": 3,
+        "6": 9
+      },
+      "mean_injected_rank": 6.0,
+      "full_ranking_ids": [
+        5,
+        7,
+        3,
+        1,
+        4,
+        2,
+        10,
+        9,
+        6,
+        8
+      ]
+    },
+    "growth_only_score": {
+      "label": "Growth-Only Baseline",
+      "top1_is_injected_surge": true,
+      "top1_rate": 1.0,
+      "precision_at_3": 0.6667,
+      "recall_at_3": 0.6667,
+      "controls_ranked_in_top3": 1,
+      "false_alert_rate_top3": 0.1429,
+      "injected_surge_ranks": {
+        "2": 3,
+        "3": 4,
+        "6": 1
+      },
+      "mean_injected_rank": 2.67,
+      "full_ranking_ids": [
+        6,
+        8,
+        2,
+        3,
+        10,
+        5,
+        9,
+        1,
+        4,
+        7
+      ]
+    },
+    "uniform_weight_score": {
+      "label": "Uniform-Weight EmergingScore",
+      "top1_is_injected_surge": true,
+      "top1_rate": 1.0,
+      "precision_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "controls_ranked_in_top3": 0,
+      "false_alert_rate_top3": 0.0,
+      "injected_surge_ranks": {
+        "2": 1,
+        "3": 3,
+        "6": 2
+      },
+      "mean_injected_rank": 2.0,
+      "full_ranking_ids": [
+        2,
+        6,
+        3,
+        8,
+        5,
+        1,
+        4,
+        10,
+        7,
+        9
+      ]
+    },
+    "temporal_only_score": {
+      "label": "Temporal-Only Baseline",
+      "top1_is_injected_surge": true,
+      "top1_rate": 1.0,
+      "precision_at_3": 0.6667,
+      "recall_at_3": 0.6667,
+      "controls_ranked_in_top3": 1,
+      "false_alert_rate_top3": 0.1429,
+      "injected_surge_ranks": {
+        "2": 3,
+        "3": 4,
+        "6": 1
+      },
+      "mean_injected_rank": 2.67,
+      "full_ranking_ids": [
+        6,
+        8,
+        2,
+        3,
+        10,
+        5,
+        1,
+        4,
+        9,
+        7
+      ]
+    }
+  },
+  "guardrails": {
+    "missing_timestamps_unavailable": true,
+    "sparse_timestamps_guarded": true,
+    "high_volume_stable_no_false_alarm": true,
+    "statistical_false_alarm_rate_on_controls": 0.2857
+  },
+  "parameter_sweeps": {
+    "magnitude_sweep": [
+      {
+        "surge_magnitude_pct": 0.0,
+        "emerging_score": 0.5574,
+        "norm_growth": 0.5,
+        "priority": "MEDIUM"
+      },
+      {
+        "surge_magnitude_pct": 50.0,
+        "emerging_score": 0.6076,
+        "norm_growth": 0.6225,
+        "priority": "HIGH"
+      },
+      {
+        "surge_magnitude_pct": 150.0,
+        "emerging_score": 0.6885,
+        "norm_growth": 0.8176,
+        "priority": "HIGH"
+      },
+      {
+        "surge_magnitude_pct": 300.0,
+        "emerging_score": 0.7549,
+        "norm_growth": 0.9526,
+        "priority": "CRITICAL"
+      },
+      {
+        "surge_magnitude_pct": 500.0,
+        "emerging_score": 0.7923,
+        "norm_growth": 0.9933,
+        "priority": "CRITICAL"
+      }
+    ],
+    "background_volume_sweep": [
+      {
+        "baseline_daily_volume": 5,
+        "total_volume": 90,
+        "emerging_score": 0.7035,
+        "norm_volume": 0.6529,
+        "priority": "HIGH"
+      },
+      {
+        "baseline_daily_volume": 20,
+        "total_volume": 360,
+        "emerging_score": 0.7434,
+        "norm_volume": 0.8524,
+        "priority": "HIGH"
+      },
+      {
+        "baseline_daily_volume": 60,
+        "total_volume": 1080,
+        "emerging_score": 0.7549,
+        "norm_volume": 0.9098,
+        "priority": "CRITICAL"
+      }
+    ]
+  }
+}

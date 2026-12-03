@@ -22,7 +22,13 @@ python scripts/run_full_sentiment_evaluation.py
 # Paired Statistical Significance (N=5000 Bootstrap + McNemar) & Fresh Uncached Runtime Benchmark
 python scripts/run_paired_and_runtime_benchmark.py
 
-# Verification Test Suite
+# Phases 4 & 5: EmergingScore Weight Sensitivity & Controlled Surge Benchmark
+python scripts/run_emerging_score_validation.py
+
+# Phase 6: Blind 100-Item Evidence Stance Evaluation (Pending Human Labels)
+python experiments/enhanced_validation/evidence_stance/stance_evaluation.py
+
+# Verification Test Suite (78 passed)
 pytest backend/tests -v
 ```
 
@@ -194,9 +200,17 @@ Representative real misclassifications extracted from the `2,827`-tweet held-out
 - **Generated Figures (`experiments/enhanced_validation/figures/`, 9 PNGs):**
   - `clustering_k_selection.png`, `clustering_elbow.png`, `clustering_external_validation.png`, `cluster_reason_heatmap.png`, `clustering_stability.png`
   - `sentiment_baseline_comparison.png`, `sentiment_per_class_f1.png`, `sentiment_roberta_confusion_matrix.png`, `sentiment_logreg_confusion_matrix.png`
+- **EmergingScore, Stance & Sign-Off Reports:**
+  - `experiments/enhanced_validation/emerging_score/EMERGING_SCORE_VALIDATION.md` (`weight_sensitivity_results.json`, `controlled_surge_results.json`)
+  - `experiments/enhanced_validation/evidence_stance/STANCE_EVALUATION_REPORT.md` (`annotation_template.csv` — `NOT RUN — AWAITING HUMAN ANNOTATIONS`)
+  - `experiments/enhanced_validation/TEST_EXECUTION_REPORT.md` (`78` passed / `0` failed)
+  - `experiments/enhanced_validation/FINAL_VALIDATION_REPORT.md`
 - **Unit & Regression Tests:**
+  - `backend/tests/test_api_security.py`
   - `backend/tests/test_enhanced_clustering_validation.py`
   - `backend/tests/test_enhanced_sentiment_validation.py`
+  - `backend/tests/test_emerging_and_temporal_validation.py`
+  - `backend/tests/test_evidence_stance_validation.py`
 
 ---
 

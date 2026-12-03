@@ -1,11 +1,15 @@
 import os
 import logging
 from contextlib import asynccontextmanager
+from typing import Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
-from backend.app.config import settings
+from backend.app.config import (
+    settings,
+    parse_cors_origins,
+    parse_cors_allow_credentials,
+)
 from backend.app.database.session import engine, Base, SessionLocal
 from backend.app.api.routes import router
 from backend.app.services.pipeline_service import PipelineService
@@ -41,31 +45,52 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down VoiceMiner backend.")
 
 
-app = FastAPI(
-    title=settings.PROJECT_NAME,
-    version=settings.VERSION,
-    description="Customer Voice Intelligence and Evidence-Grounded Emerging Root-Cause Discovery",
-    lifespan=lifespan,
-)
+def create_app(
+    cors_origins_env: Optional[str] = None,
+    cors_allow_credentials_env: Optional[str] = None,
+    use_lifespan: bool = True,
+) -> FastAPI:
+    """Builds the FastAPI application with explicit CORS allowlist enforcement."""
+    resolved_origins = (
+        parse_cors_origins(cors_origins_env)
+        if cors_origins_env is not None
+        else parse_cors_origins(os.getenv("CORS_ALLOWED_ORIGINS"))
+    )
+    resolved_credentials = (
+        parse_cors_allow_credentials(cors_allow_credentials_env, resolved_origins)
+        if cors_allow_credentials_env is not None
+        else parse_cors_allow_credentials(os.getenv("CORS_ALLOW_CREDENTIALS"), resolved_origins)
+    )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    application = FastAPI(
+        title=settings.PROJECT_NAME,
+        version=settings.VERSION,
+        description="Customer Voice Intelligence and Evidence-Grounded Emerging Root-Cause Discovery",
+        lifespan=lifespan if use_lifespan else None,
+    )
 
-app.include_router(router, prefix=settings.API_PREFIX)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_origins,
+        allow_credentials=resolved_credentials,
+        allow_methods=settings.CORS_ALLOWED_METHODS,
+        allow_headers=settings.CORS_ALLOWED_HEADERS,
+    )
+
+    application.include_router(router, prefix=settings.API_PREFIX)
+
+    @application.get("/health")
+    def health_check():
+        return {
+            "status": "healthy",
+            "project": settings.PROJECT_NAME,
+            "version": settings.VERSION,
+        }
+
+    return application
 
 
-@app.get("/health")
-def health_check():
-    return {
-        "status": "healthy",
-        "project": settings.PROJECT_NAME,
-        "version": settings.VERSION,
-    }
+app = create_app()
 
 
 if __name__ == "__main__":

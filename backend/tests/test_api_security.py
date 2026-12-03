@@ -1,9 +1,86 @@
 import pytest
 import io
 from fastapi.testclient import TestClient
-from backend.app.main import app
+from backend.app.config import (
+    DEFAULT_CORS_ALLOWED_ORIGINS,
+    parse_cors_origins,
+    parse_cors_allow_credentials,
+)
+from backend.app.main import app, create_app
 
 client = TestClient(app)
+
+
+def test_cors_allowed_localhost_and_loopback_origins():
+    # Default development frontend origins include localhost and 127.0.0.1 (ports 3000 & 5173)
+    for origin in ["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173", "http://127.0.0.1:5173"]:
+        res = client.get("/health", headers={"Origin": origin})
+        assert res.status_code == 200
+        assert res.headers.get("access-control-allow-origin") == origin
+        assert res.headers.get("access-control-allow-credentials") is None
+
+
+def test_cors_rejects_unapproved_origin_on_get_and_preflight():
+    bad_origin = "https://untrusted-site.example.com"
+    res_get = client.get("/health", headers={"Origin": bad_origin})
+    assert res_get.status_code == 200
+    assert res_get.headers.get("access-control-allow-origin") is None
+    assert res_get.headers.get("access-control-allow-credentials") is None
+
+    res_opt = client.options(
+        "/api/dashboard",
+        headers={
+            "Origin": bad_origin,
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "Content-Type",
+        },
+    )
+    assert res_opt.headers.get("access-control-allow-origin") is None
+
+
+def test_cors_preflight_allowed_origin():
+    origin = "http://localhost:5173"
+    res = client.options(
+        "/api/analyze",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers.get("access-control-allow-origin") == origin
+    assert "POST" in res.headers.get("access-control-allow-methods", "")
+    assert res.headers.get("access-control-allow-credentials") is None
+
+
+def test_cors_env_parsing_and_malformed_or_missing_config():
+    # Missing/blank falls back safely to explicit local dev origins (never wildcard)
+    assert parse_cors_origins(None) == DEFAULT_CORS_ALLOWED_ORIGINS
+    assert parse_cors_origins("   ") == DEFAULT_CORS_ALLOWED_ORIGINS
+    assert "*" not in parse_cors_origins(None)
+
+    # Wildcards, schemes, paths, and credentials in URL are rejected; fails closed if none valid
+    malformed = parse_cors_origins("*,http://*,not-a-url,javascript:alert(1),https://user:pass@evil.com,https://good.example.com/subpath")
+    assert malformed == []
+
+    # Valid explicit allowlist trimmed and deduplicated
+    valid = parse_cors_origins(" http://localhost:5173/ , https://app.example.org , http://localhost:5173 ")
+    assert valid == ["http://localhost:5173", "https://app.example.org"]
+
+    # Credentials disabled by default and never enabled with wildcard/empty origins
+    assert parse_cors_allow_credentials(None, valid) is False
+    assert parse_cors_allow_credentials("true", ["*"]) is False
+    assert parse_cors_allow_credentials("true", []) is False
+    assert parse_cors_allow_credentials("true", valid) is True
+
+    # Isolated app with malformed config blocks cross-origin reflection cleanly
+    locked_app = create_app(cors_origins_env="*,bad://origin", cors_allow_credentials_env="true", use_lifespan=False)
+    locked_client = TestClient(locked_app)
+    r = locked_client.get("/health", headers={"Origin": "http://localhost:3000"})
+    assert r.status_code == 200
+    assert r.headers.get("access-control-allow-origin") is None
+    assert r.headers.get("access-control-allow-credentials") is None
 
 
 def test_upload_security_invalid_extension():
